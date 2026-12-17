@@ -294,6 +294,8 @@ type Stream struct {
 	mu         sync.Mutex
 	remotePeer dndm.Peer
 	routes     map[string]dndm.Route
+
+	frames *codec.FrameReader
 }
 
 type readWriter struct {
@@ -319,8 +321,12 @@ func New(ctx context.Context, localPeer, remotePeer dndm.Peer, rw io.ReadWriter,
 		rw:         rw,
 		handlers:   handlers,
 		routes:     make(map[string]dndm.Route),
+		frames:     errors.Must(codec.NewFrameReader(codec.DefaultMaxFrameSize)),
 	}
 }
+
+// Skipped is the number of received bytes dropped as noise since the stream started.
+func (w *Stream) Skipped() uint64 { return w.frames.Skipped() }
 
 func (w *Stream) Local() dndm.Peer {
 	return w.localPeer
