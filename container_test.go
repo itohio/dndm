@@ -2,7 +2,6 @@ package dndm
 
 import (
 	"context"
-	"log/slog"
 	"sync"
 	"testing"
 	"time"
@@ -25,7 +24,7 @@ func Test_NewContainer(t *testing.T) {
 
 	addIntent := testutil.NewFunc(ctx, t, "add intent")
 	addInterest := testutil.NewFunc(ctx, t, "add interest")
-	container.Init(ctx, slog.Default(),
+	container.Init(ctx, NopLogger(),
 		func(intent Intent, t Endpoint) error {
 			return addIntent.FE(nil)()
 		},
@@ -51,7 +50,7 @@ func TestContainer_AddEndpoint(t *testing.T) {
 
 	addIntent := testutil.NewFunc(ctx, t, "add intent")
 	addInterest := testutil.NewFunc(ctx, t, "add interest")
-	container.Init(ctx, slog.Default(),
+	container.Init(ctx, NopLogger(),
 		func(intent Intent, t Endpoint) error {
 			return addIntent.FE(nil)()
 		},
@@ -78,7 +77,7 @@ func TestContainer_RemoveEndpoint(t *testing.T) {
 	container := NewContainer("test", 10)
 	addIntent := testutil.NewFunc(ctx, t, "add intent")
 	addInterest := testutil.NewFunc(ctx, t, "add interest")
-	container.Init(ctx, slog.Default(),
+	container.Init(ctx, NopLogger(),
 		func(intent Intent, t Endpoint) error {
 			return addIntent.FE(nil)()
 		},
@@ -105,7 +104,7 @@ func TestContainer_Publish(t *testing.T) {
 	container := NewContainer("test", 10)
 	addIntent := testutil.NewFunc(ctx, t, "add intent")
 	addInterest := testutil.NewFunc(ctx, t, "add interest")
-	container.Init(ctx, slog.Default(),
+	container.Init(ctx, NopLogger(),
 		func(intent Intent, t Endpoint) error {
 			return addIntent.FE(nil)()
 		},
@@ -154,7 +153,7 @@ func TestContainer_Subscribe(t *testing.T) {
 	container := NewContainer("test", 10)
 	addIntent := testutil.NewFunc(ctx, t, "add intent")
 	addInterest := testutil.NewFunc(ctx, t, "add interest")
-	container.Init(ctx, slog.Default(),
+	container.Init(ctx, NopLogger(),
 		func(intent Intent, t Endpoint) error {
 			return addIntent.FE(nil)()
 		},
@@ -203,7 +202,7 @@ func TestContainer_SubscribePublish(t *testing.T) {
 	container := NewContainer("test", 10)
 	addIntent := testutil.NewFunc(ctx, t, "add intent")
 	addInterest := testutil.NewFunc(ctx, t, "add interest")
-	container.Init(ctx, slog.Default(),
+	container.Init(ctx, NopLogger(),
 		func(intent Intent, t Endpoint) error {
 			return addIntent.FE(nil)()
 		},

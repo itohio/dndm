@@ -3,7 +3,6 @@ package remote
 import (
 	"context"
 	"io"
-	"log/slog"
 	"testing"
 	"time"
 
@@ -35,7 +34,7 @@ func newPipedEndpoint(t *testing.T, ctx context.Context) (*Endpoint, *io.PipeWri
 
 	conn := stream.NewWithContext(ctx, local, peer, pipeRW{Reader: in, Writer: sink}, nil)
 	ep := New(local, conn, 1, time.Second, 0)
-	require.NoError(t, ep.Init(ctx, slog.Default(),
+	require.NoError(t, ep.Init(ctx, dndm.NopLogger(),
 		func(dndm.Intent, dndm.Endpoint) error { return nil },
 		func(dndm.Interest, dndm.Endpoint) error { return nil },
 	))
@@ -109,7 +108,7 @@ func TestEndpoint_InitOnClosedConn(t *testing.T) {
 	require.NoError(t, conn.Close()) // the peer went away before Init
 
 	ep := New(local, conn, 1, time.Second, 0)
-	require.NoError(t, ep.Init(ctx, slog.Default(),
+	require.NoError(t, ep.Init(ctx, dndm.NopLogger(),
 		func(dndm.Intent, dndm.Endpoint) error { return nil },
 		func(dndm.Interest, dndm.Endpoint) error { return nil },
 	))

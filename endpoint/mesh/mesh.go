@@ -3,7 +3,6 @@ package mesh
 import (
 	"context"
 	"io"
-	"log/slog"
 	"time"
 
 	"github.com/itohio/dndm"
@@ -64,7 +63,7 @@ func (t *Endpoint) Addrbook() []*p2ptypes.AddrbookEntry {
 	return t.addrbook.Addrbook()
 }
 
-func (t *Endpoint) Init(ctx context.Context, logger *slog.Logger, addIntent dndm.IntentCallback, addInterest dndm.InterestCallback) error {
+func (t *Endpoint) Init(ctx context.Context, logger dndm.Logger, addIntent dndm.IntentCallback, addInterest dndm.InterestCallback) error {
 	eg, ctx := errgroup.WithContext(ctx)
 	if err := t.Container.Init(ctx, logger, addIntent, addInterest); err != nil {
 		return err

@@ -5,6 +5,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+
+	"github.com/itohio/dndm/log/slogadapter"
 	"os"
 	"os/signal"
 	"strconv"
@@ -254,7 +256,7 @@ func setupSerialRouter(ctx context.Context) (*dndm.Router, error) {
 
 	// Create remote endpoint
 	remoteEP := remote.New(hostPeer, conn, 10, time.Second*10, time.Second*3)
-	err = remoteEP.Init(ctx, slog.Default(),
+	err = remoteEP.Init(ctx, slogadapter.New(slog.Default()),
 		func(intent dndm.Intent, ep dndm.Endpoint) error { return nil },
 		func(interest dndm.Interest, ep dndm.Endpoint) error { return nil },
 	)
@@ -283,7 +285,7 @@ func setupUDPRouter(ctx context.Context) (*dndm.Router, error) {
 	}
 
 	// Create TCP network node
-	tcpNode, err := net.New(slog.Default(), hostPeer)
+	tcpNode, err := net.New(slogadapter.New(slog.Default()), hostPeer)
 	if err != nil {
 		return nil, err
 	}

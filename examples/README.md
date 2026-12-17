@@ -314,7 +314,7 @@ func main() {
 
     // Create remote endpoint
     remoteEP := remote.New(localPeer, conn, 10, time.Second*10, time.Second*3)
-    remoteEP.Init(ctx, slog.Default(),
+    remoteEP.Init(ctx, dndm.NopLogger(),
         func(intent dndm.Intent, ep dndm.Endpoint) error { return nil },
         func(interest dndm.Interest, ep dndm.Endpoint) error { return nil },
     )

@@ -3,7 +3,6 @@ package net
 import (
 	"context"
 	"io"
-	"log/slog"
 	"net"
 
 	"github.com/itohio/dndm"
@@ -14,11 +13,11 @@ import (
 var _ network.Node = (*Node)(nil)
 
 type Node struct {
-	log  *slog.Logger
+	log  dndm.Logger
 	peer dndm.Peer
 }
 
-func New(log *slog.Logger, peer dndm.Peer) (*Node, error) {
+func New(log dndm.Logger, peer dndm.Peer) (*Node, error) {
 	return &Node{
 		log:  log,
 		peer: peer,

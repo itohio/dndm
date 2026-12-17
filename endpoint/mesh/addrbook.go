@@ -3,7 +3,6 @@ package mesh
 import (
 	"context"
 	"io"
-	"log/slog"
 	"maps"
 	"sync"
 	"time"
@@ -16,7 +15,7 @@ import (
 
 type Addrbook struct {
 	ctx             context.Context
-	log             *slog.Logger
+	log             dndm.Logger
 	self            dndm.Peer
 	minConnected    int
 	mu              sync.Mutex
@@ -27,7 +26,7 @@ type Addrbook struct {
 func NewAddrbook(self dndm.Peer, peers []*p2ptypes.AddrbookEntry, minConnected int) *Addrbook {
 	pm := make(map[string]*AddrbookEntry, len(peers))
 	for _, p := range peers {
-		peer := NewAddrbookEntry(slog.Default(), p)
+		peer := NewAddrbookEntry(dndm.NopLogger(), p)
 		peer.outbound = true
 		pm[peer.Peer.Address()] = peer
 	}
@@ -50,7 +49,7 @@ func (b *Addrbook) Dials() chan *AddrbookEntry {
 	return b.peerDialerQueue
 }
 
-func (b *Addrbook) Init(ctx context.Context, log *slog.Logger) error {
+func (b *Addrbook) Init(ctx context.Context, log dndm.Logger) error {
 	b.ctx = ctx
 	b.log = log
 
@@ -292,10 +291,10 @@ type AddrbookEntry struct {
 
 	sharedPeers map[string]struct{}
 
-	log *slog.Logger
+	log dndm.Logger
 }
 
-func NewAddrbookEntry(log *slog.Logger, p *p2ptypes.AddrbookEntry) *AddrbookEntry {
+func NewAddrbookEntry(log dndm.Logger, p *p2ptypes.AddrbookEntry) *AddrbookEntry {
 	ret := &AddrbookEntry{
 		Peer:              errors.Must(dndm.PeerFromString(p.Peer)),
 		MaxAttempts:       int(p.MaxAttempts),
@@ -444,7 +443,7 @@ func connClosed(c network.Conn) bool {
 	return false
 }
 
-func (a *AddrbookEntry) Dial(ctx context.Context, log *slog.Logger, dialer network.Dialer, q chan<- *AddrbookEntry) (io.ReadWriter, error) {
+func (a *AddrbookEntry) Dial(ctx context.Context, log dndm.Logger, dialer network.Dialer, q chan<- *AddrbookEntry) (io.ReadWriter, error) {
 	a.Lock()
 	if a.conn != nil {
 		a.Unlock()

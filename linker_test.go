@@ -2,7 +2,6 @@ package dndm
 
 import (
 	"context"
-	"log/slog"
 	"testing"
 	"time"
 
@@ -14,7 +13,7 @@ import (
 
 func Test_NewLinker(t *testing.T) {
 	ctx := context.Background()
-	linker := NewLinker(ctx, slog.Default(), 10, nil, nil, nil)
+	linker := NewLinker(ctx, NopLogger(), 10, nil, nil, nil)
 	assert.NotNil(t, linker)
 
 	assert.NotNil(t, linker.beforeLink)
@@ -23,7 +22,7 @@ func Test_NewLinker(t *testing.T) {
 	assert.NoError(t, err)
 
 	beforeLink := func(i1 Intent, i2 Interest) error { return nil }
-	linker = NewLinker(ctx, slog.Default(), 10, nil, nil, beforeLink)
+	linker = NewLinker(ctx, NopLogger(), 10, nil, nil, beforeLink)
 	assert.NotNil(t, linker)
 	//assert.True(t, beforeLink, linker.beforeLink)
 
@@ -37,7 +36,7 @@ func TestLinker_AddRemoveIntent(t *testing.T) {
 
 	addIntent := testutil.NewFunc(ctx, t, "add intent")
 	addInterest := testutil.NewFunc(ctx, t, "add interest")
-	linker := NewLinker(ctx, slog.Default(), 10,
+	linker := NewLinker(ctx, NopLogger(), 10,
 		func(intent Intent) error { return addIntent.FE(nil)() },
 		func(interest Interest) error { return addInterest.FE(nil)() },
 		nil,
@@ -68,7 +67,7 @@ func TestLinker_AddRemoveInterest(t *testing.T) {
 
 	addIntent := testutil.NewFunc(ctx, t, "add intent")
 	addInterest := testutil.NewFunc(ctx, t, "add interest")
-	linker := NewLinker(ctx, slog.Default(), 10,
+	linker := NewLinker(ctx, NopLogger(), 10,
 		func(intent Intent) error { return addIntent.FE(nil)() },
 		func(interest Interest) error { return addInterest.FE(nil)() },
 		nil,
@@ -117,7 +116,7 @@ func TestLinker_AddIntentInterestSend(t *testing.T) {
 	addIntent := testutil.NewFunc(ctx, t, "addIntent")
 	addInterest := testutil.NewFunc(ctx, t, "addInterest")
 	beforeLink := testutil.NewFunc(ctx, t, "before Link")
-	linker := NewLinker(ctx, slog.Default(), 10,
+	linker := NewLinker(ctx, NopLogger(), 10,
 		func(intent Intent) error { return addIntent.FE(nil)() },
 		func(interest Interest) error { return addInterest.FE(nil)() },
 		func(i1 Intent, i2 Interest) error { return beforeLink.FE(nil)() },
@@ -176,7 +175,7 @@ func TestLinker_AddInterestIntentSend(t *testing.T) {
 	addIntent := testutil.NewFunc(ctx, t, "addIntent")
 	addInterest := testutil.NewFunc(ctx, t, "addInterest")
 	beforeLink := testutil.NewFunc(ctx, t, "before Link")
-	linker := NewLinker(ctx, slog.Default(), 10,
+	linker := NewLinker(ctx, NopLogger(), 10,
 		func(intent Intent) error { return addIntent.FE(nil)() },
 		func(interest Interest) error { return addInterest.FE(nil)() },
 		func(i1 Intent, i2 Interest) error { return beforeLink.FE(nil)() },

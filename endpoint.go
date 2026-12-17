@@ -3,7 +3,6 @@ package dndm
 import (
 	"context"
 	"io"
-	"log/slog"
 	"sync"
 
 	"github.com/itohio/dndm/errors"
@@ -21,7 +20,7 @@ type Endpoint interface {
 	// Subscribe will advertise an interest in named and typed data.
 	Subscribe(route Route, opt ...SubOpt) (Interest, error)
 	// Init is used by the Router to initialize this endpoint.
-	Init(ctx context.Context, logger *slog.Logger, addIntent IntentCallback, addInterest InterestCallback) error
+	Init(ctx context.Context, logger Logger, addIntent IntentCallback, addInterest InterestCallback) error
 }
 
 // RemoteEndpoint extends Endpoint with methods to retrieve local and remote peer information.
@@ -189,7 +188,7 @@ func (t *Base) AddOnClose(f func()) {
 type BaseEndpoint struct {
 	Base
 	name          string
-	Log           *slog.Logger
+	Log           Logger
 	OnAddIntent   IntentCallback
 	OnAddInterest InterestCallback
 	Size          int
@@ -205,7 +204,7 @@ func NewEndpointBase(name string, size int) BaseEndpoint {
 }
 
 // Init initializes the BaseEndpoint with necessary callbacks and logging capabilities.
-func (t *BaseEndpoint) Init(ctx context.Context, logger *slog.Logger, addIntent IntentCallback, addInterest InterestCallback) error {
+func (t *BaseEndpoint) Init(ctx context.Context, logger Logger, addIntent IntentCallback, addInterest InterestCallback) error {
 	if logger == nil || addIntent == nil || addInterest == nil {
 		return errors.ErrBadArgument
 	}

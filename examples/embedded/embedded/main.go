@@ -183,7 +183,7 @@ func setupSerialRouter(ctx context.Context) (*dndm.Router, error) {
 
 	// Create remote endpoint
 	remoteEP := remote.New(embeddedPeer, conn, 10, time.Second*10, time.Second*3)
-	err = remoteEP.Init(ctx, slog.Default(),
+	err = remoteEP.Init(ctx, dndm.NopLogger(),
 		func(intent dndm.Intent, ep dndm.Endpoint) error { return nil },
 		func(interest dndm.Interest, ep dndm.Endpoint) error { return nil },
 	)
@@ -212,7 +212,7 @@ func setupUDPRouter(ctx context.Context) (*dndm.Router, error) {
 	}
 
 	// Create TCP network node
-	tcpNode, err := net.New(slog.Default(), embeddedPeer)
+	tcpNode, err := net.New(dndm.NopLogger(), embeddedPeer)
 	if err != nil {
 		return nil, err
 	}

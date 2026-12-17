@@ -5,6 +5,8 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+
+	"github.com/itohio/dndm/log/slogadapter"
 	"os"
 	"os/signal"
 	reflect "reflect"
@@ -110,7 +112,7 @@ func testDirect(ctx context.Context, size int) {
 		panic(err)
 	}
 	rtr := direct.New(size)
-	err = rtr.Init(ctx, slog.Default(), func(intent dndm.Intent, t dndm.Endpoint) error { return nil }, func(interest dndm.Interest, t dndm.Endpoint) error { return nil })
+	err = rtr.Init(ctx, slogadapter.New(slog.Default()), func(intent dndm.Intent, t dndm.Endpoint) error { return nil }, func(interest dndm.Interest, t dndm.Endpoint) error { return nil })
 	if err != nil {
 		panic(err)
 	}
@@ -145,11 +147,11 @@ func testRemote(ctx context.Context, size int) {
 	remoteA := remote.New(peerA, wireA, size, time.Second, 0)
 	remoteB := remote.New(peerB, wireB, size, time.Second, 0)
 
-	err = remoteA.Init(ctx, slog.Default(), func(intent dndm.Intent, t dndm.Endpoint) error { return nil }, func(interest dndm.Interest, t dndm.Endpoint) error { return nil })
+	err = remoteA.Init(ctx, slogadapter.New(slog.Default()), func(intent dndm.Intent, t dndm.Endpoint) error { return nil }, func(interest dndm.Interest, t dndm.Endpoint) error { return nil })
 	if err != nil {
 		panic(err)
 	}
-	err = remoteB.Init(ctx, slog.Default(), func(intent dndm.Intent, t dndm.Endpoint) error { return nil }, func(interest dndm.Interest, t dndm.Endpoint) error { return nil })
+	err = remoteB.Init(ctx, slogadapter.New(slog.Default()), func(intent dndm.Intent, t dndm.Endpoint) error { return nil }, func(interest dndm.Interest, t dndm.Endpoint) error { return nil })
 	if err != nil {
 		panic(err)
 	}

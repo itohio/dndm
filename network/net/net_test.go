@@ -2,7 +2,6 @@ package net
 
 import (
 	"context"
-	"log/slog"
 	"net"
 	"testing"
 
@@ -27,7 +26,7 @@ func TestNode_DialHonoursContext(t *testing.T) {
 
 	self, err := dndm.NewPeer("tcp", "127.0.0.1:0", "", nil)
 	require.NoError(t, err)
-	node, err := New(slog.Default(), self)
+	node, err := New(dndm.NopLogger(), self)
 	require.NoError(t, err)
 	target, err := dndm.NewPeer("tcp", l.Addr().String(), "", nil)
 	require.NoError(t, err)

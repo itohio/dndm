@@ -2,7 +2,6 @@ package dndm
 
 import (
 	"context"
-	"log/slog"
 	"runtime/metrics"
 	"testing"
 	"time"
@@ -73,7 +72,7 @@ func TestLinker_RemoveIntentUnlinks(t *testing.T) {
 	defer cancel()
 	route, err := NewRoute("rmintent", &testtypes.Foo{})
 	require.NoError(t, err)
-	l := NewLinker(ctx, slog.Default(), 4, func(Intent) error { return nil }, func(Interest) error { return nil }, nil)
+	l := NewLinker(ctx, NopLogger(), 4, func(Intent) error { return nil }, func(Interest) error { return nil }, nil)
 	defer l.Close()
 	intent, err := l.AddIntent(route)
 	require.NoError(t, err)

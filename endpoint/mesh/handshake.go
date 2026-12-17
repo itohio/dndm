@@ -3,7 +3,6 @@ package mesh
 import (
 	"context"
 	"io"
-	"log/slog"
 	"reflect"
 	"sync"
 	"sync/atomic"
@@ -213,7 +212,7 @@ func (h *Handshaker) Subscribe(route dndm.Route, opt ...dndm.SubOpt) (dndm.Inter
 }
 
 // Init is used by the Router to initialize this transport.
-func (h *Handshaker) Init(ctx context.Context, logger *slog.Logger, addIntent dndm.IntentCallback, addInterest dndm.InterestCallback) error {
+func (h *Handshaker) Init(ctx context.Context, logger dndm.Logger, addIntent dndm.IntentCallback, addInterest dndm.InterestCallback) error {
 	if h.remote.Load() != nil {
 		panic("h.endpoint != nil")
 	}

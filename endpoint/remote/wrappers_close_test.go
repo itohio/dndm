@@ -2,7 +2,6 @@ package remote
 
 import (
 	"context"
-	"log/slog"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -39,7 +38,7 @@ func TestRemoteInterestCloseWritesNoNil(t *testing.T) {
 	route, err := dndm.NewRoute("path", &testtypes.Foo{})
 	require.NoError(t, err)
 	conn := &writeRecorder{}
-	wrap := wrapRemoteInterest(slog.Default(), conn, &types.Interest{Route: route.ID()})
+	wrap := wrapRemoteInterest(dndm.NopLogger(), conn, &types.Interest{Route: route.ID()})
 
 	const n = 300
 	var wg sync.WaitGroup

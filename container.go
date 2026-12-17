@@ -3,7 +3,6 @@ package dndm
 import (
 	"context"
 	"io"
-	"log/slog"
 	"slices"
 	"sync"
 
@@ -61,7 +60,7 @@ func (t *Container) OnClose(f func()) Endpoint {
 }
 
 // Init is used by the Router to initialize this endpoint.
-func (t *Container) Init(ctx context.Context, logger *slog.Logger, addIntent IntentCallback, addInterest InterestCallback) error {
+func (t *Container) Init(ctx context.Context, logger Logger, addIntent IntentCallback, addInterest InterestCallback) error {
 	if err := t.BaseEndpoint.Init(ctx, logger, addIntent, addInterest); err != nil {
 		return err
 	}

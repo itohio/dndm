@@ -2,7 +2,6 @@ package dndm
 
 import (
 	"context"
-	"log/slog"
 	"runtime"
 	"sync"
 	"testing"
@@ -110,7 +109,7 @@ func TestBase_AddOnCloseAfterCloseStillRuns(t *testing.T) {
 // RC3: Linker.Close closes every intent and interest and clears its maps before returning.
 func TestLinker_CloseIsSynchronous(t *testing.T) {
 	ctx := context.Background()
-	linker := NewLinker(ctx, slog.Default(), 1,
+	linker := NewLinker(ctx, NopLogger(), 1,
 		func(Intent) error { return nil },
 		func(Interest) error { return nil },
 		nil,

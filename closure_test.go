@@ -3,7 +3,6 @@ package dndm
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -22,7 +21,7 @@ func newLinkedPair(t *testing.T, ctx context.Context, size int) (*Linker, Intent
 	t.Helper()
 	route, err := NewRoute("rc6", &testtypes.Foo{})
 	require.NoError(t, err)
-	l := NewLinker(ctx, slog.Default(), size,
+	l := NewLinker(ctx, NopLogger(), size,
 		func(Intent) error { return nil },
 		func(Interest) error { return nil },
 		nil,

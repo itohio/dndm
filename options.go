@@ -2,7 +2,6 @@ package dndm
 
 import (
 	"context"
-	"log/slog"
 	"slices"
 
 	"github.com/itohio/dndm/errors"
@@ -12,7 +11,7 @@ type Option func(*Options) error
 
 type Options struct {
 	ctx       context.Context
-	logger    *slog.Logger
+	logger    Logger
 	endpoints []Endpoint
 	size      int
 }
@@ -20,7 +19,7 @@ type Options struct {
 func defaultOptions() Options {
 	return Options{
 		ctx:       context.Background(),
-		logger:    slog.Default(),
+		logger:    NopLogger(),
 		endpoints: []Endpoint{},
 		size:      1,
 	}
@@ -57,7 +56,7 @@ func WithContext(ctx context.Context) Option {
 }
 
 // WithLogger option configures Logger.
-func WithLogger(l *slog.Logger) Option {
+func WithLogger(l Logger) Option {
 	return func(o *Options) error {
 		if l == nil {
 			return errors.ErrBadArgument

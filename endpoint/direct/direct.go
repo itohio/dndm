@@ -6,7 +6,6 @@ package direct
 
 import (
 	"context"
-	"log/slog"
 
 	"github.com/itohio/dndm"
 )
@@ -46,7 +45,7 @@ func (t *Endpoint) Close() error {
 // Init initializes the Endpoint with necessary context, logging, and callbacks for intents and interests.
 // This setup is crucial for the Endpoint to function properly within a networked environment, ensuring
 // that it can handle incoming and outgoing data flows as expected.
-func (t *Endpoint) Init(ctx context.Context, logger *slog.Logger, addIntent dndm.IntentCallback, addInterest dndm.InterestCallback) error {
+func (t *Endpoint) Init(ctx context.Context, logger dndm.Logger, addIntent dndm.IntentCallback, addInterest dndm.InterestCallback) error {
 	if err := t.BaseEndpoint.Init(ctx, logger, addIntent, addInterest); err != nil {
 		return err
 	}

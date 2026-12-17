@@ -3,7 +3,6 @@ package stream
 import (
 	"context"
 	"io"
-	"log/slog"
 	"sync"
 	"sync/atomic"
 
@@ -350,7 +349,6 @@ func (w *Stream) Close() error {
 	if !w.closed.CompareAndSwap(false, true) {
 		return nil
 	}
-	slog.Info("Stream.Close")
 	var err error
 	if closer, ok := w.rw.(io.Closer); ok {
 		err = closer.Close()

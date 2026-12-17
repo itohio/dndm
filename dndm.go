@@ -1,7 +1,6 @@
 package dndm
 
 import (
-	"log/slog"
 	"sync"
 
 	"google.golang.org/protobuf/proto"
@@ -15,7 +14,7 @@ type CauseCloser interface {
 type Router struct {
 	Base
 	mu              sync.Mutex
-	log             *slog.Logger
+	log             Logger
 	size            int
 	endpoints       []Endpoint
 	intentRouters   map[string]*IntentRouter

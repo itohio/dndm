@@ -4,7 +4,6 @@ package dndm
 
 import (
 	context "context"
-	slog "log/slog"
 
 	mock "github.com/stretchr/testify/mock"
 )
@@ -68,7 +67,7 @@ func (_c *MockEndpoint_Close_Call) RunAndReturn(run func() error) *MockEndpoint_
 }
 
 // Init provides a mock function with given fields: ctx, logger, addIntent, addInterest
-func (_m *MockEndpoint) Init(ctx context.Context, logger *slog.Logger, addIntent IntentCallback, addInterest InterestCallback) error {
+func (_m *MockEndpoint) Init(ctx context.Context, logger Logger, addIntent IntentCallback, addInterest InterestCallback) error {
 	ret := _m.Called(ctx, logger, addIntent, addInterest)
 
 	if len(ret) == 0 {
@@ -76,7 +75,7 @@ func (_m *MockEndpoint) Init(ctx context.Context, logger *slog.Logger, addIntent
 	}
 
 	var r0 error
-	if rf, ok := ret.Get(0).(func(context.Context, *slog.Logger, IntentCallback, InterestCallback) error); ok {
+	if rf, ok := ret.Get(0).(func(context.Context, Logger, IntentCallback, InterestCallback) error); ok {
 		r0 = rf(ctx, logger, addIntent, addInterest)
 	} else {
 		r0 = ret.Error(0)
@@ -92,16 +91,16 @@ type MockEndpoint_Init_Call struct {
 
 // Init is a helper method to define mock.On call
 //   - ctx context.Context
-//   - logger *slog.Logger
+//   - logger Logger
 //   - addIntent IntentCallback
 //   - addInterest InterestCallback
 func (_e *MockEndpoint_Expecter) Init(ctx interface{}, logger interface{}, addIntent interface{}, addInterest interface{}) *MockEndpoint_Init_Call {
 	return &MockEndpoint_Init_Call{Call: _e.mock.On("Init", ctx, logger, addIntent, addInterest)}
 }
 
-func (_c *MockEndpoint_Init_Call) Run(run func(ctx context.Context, logger *slog.Logger, addIntent IntentCallback, addInterest InterestCallback)) *MockEndpoint_Init_Call {
+func (_c *MockEndpoint_Init_Call) Run(run func(ctx context.Context, logger Logger, addIntent IntentCallback, addInterest InterestCallback)) *MockEndpoint_Init_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		run(args[0].(context.Context), args[1].(*slog.Logger), args[2].(IntentCallback), args[3].(InterestCallback))
+		run(args[0].(context.Context), args[1].(Logger), args[2].(IntentCallback), args[3].(InterestCallback))
 	})
 	return _c
 }
@@ -111,7 +110,7 @@ func (_c *MockEndpoint_Init_Call) Return(_a0 error) *MockEndpoint_Init_Call {
 	return _c
 }
 
-func (_c *MockEndpoint_Init_Call) RunAndReturn(run func(context.Context, *slog.Logger, IntentCallback, InterestCallback) error) *MockEndpoint_Init_Call {
+func (_c *MockEndpoint_Init_Call) RunAndReturn(run func(context.Context, Logger, IntentCallback, InterestCallback) error) *MockEndpoint_Init_Call {
 	_c.Call.Return(run)
 	return _c
 }

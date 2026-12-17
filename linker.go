@@ -2,7 +2,6 @@ package dndm
 
 import (
 	"context"
-	"log/slog"
 	"reflect"
 	"sync"
 
@@ -46,7 +45,7 @@ type InterestWrapperFunc func(InterestInternal) (InterestInternal, error)
 // an Intent should also close the linked Interest.
 type Linker struct {
 	Base
-	log           *slog.Logger
+	log           Logger
 	size          int
 	mu            sync.Mutex
 	intents       map[string]IntentInternal
@@ -60,7 +59,7 @@ type Linker struct {
 // NewLinker creates a new Linker with provided context, logger, size, and callback functions.
 // It initializes the Linker with empty maps for intents and interests and sets up a beforeLink function
 // if not provided.
-func NewLinker(ctx context.Context, log *slog.Logger, size int, addIntent func(intent Intent) error, addInterest func(interest Interest) error, beforeLink func(Intent, Interest) error) *Linker {
+func NewLinker(ctx context.Context, log Logger, size int, addIntent func(intent Intent) error, addInterest func(interest Interest) error, beforeLink func(Intent, Interest) error) *Linker {
 	if beforeLink == nil {
 		beforeLink = func(i1 Intent, i2 Interest) error {
 			return nil

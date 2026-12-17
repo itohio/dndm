@@ -4,6 +4,8 @@ import (
 	"context"
 	"flag"
 	"log/slog"
+
+	"github.com/itohio/dndm/log/slogadapter"
 	"os"
 	"os/signal"
 	"runtime"
@@ -47,7 +49,7 @@ func main() {
 	selfPeer := errors.Must(dndm.PeerFromString(*self))
 
 	d := errors.Must(network.New(
-		errors.Must(net.New(slog.Default(), selfPeer)),
+		errors.Must(net.New(slogadapter.New(slog.Default()), selfPeer)),
 	))
 
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)

@@ -3,7 +3,6 @@ package mesh
 import (
 	"context"
 	"io"
-	"log/slog"
 	"sync"
 	"testing"
 	"time"
@@ -39,7 +38,7 @@ func (nopRWC) Close() error                { return nil }
 func TestAddrbookEntry_IsActiveWhileDialing(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	entry := NewAddrbookEntry(slog.Default(), &p2ptypes.AddrbookEntry{Peer: "tcp://127.0.0.1:1/x", MaxAttempts: 3})
+	entry := NewAddrbookEntry(dndm.NopLogger(), &p2ptypes.AddrbookEntry{Peer: "tcp://127.0.0.1:1/x", MaxAttempts: 3})
 
 	var wg sync.WaitGroup
 	stop := make(chan struct{})
@@ -61,7 +60,7 @@ func TestAddrbookEntry_IsActiveWhileDialing(t *testing.T) {
 		d := &gateDialer{entered: make(chan struct{}), release: make(chan struct{})}
 		done := make(chan error, 1)
 		go func() {
-			_, err := entry.Dial(ctx, slog.Default(), d, make(chan *AddrbookEntry, 1))
+			_, err := entry.Dial(ctx, dndm.NopLogger(), d, make(chan *AddrbookEntry, 1))
 			done <- err
 		}()
 		<-d.entered

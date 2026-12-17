@@ -3,7 +3,6 @@ package remote
 import (
 	"context"
 	"io"
-	"log/slog"
 	sync "sync"
 	"sync/atomic"
 	"time"
@@ -51,7 +50,7 @@ func (t *Endpoint) Remote() dndm.Peer {
 	return t.conn.Remote()
 }
 
-func (t *Endpoint) Init(ctx context.Context, logger *slog.Logger, addIntent dndm.IntentCallback, addInterest dndm.InterestCallback) error {
+func (t *Endpoint) Init(ctx context.Context, logger dndm.Logger, addIntent dndm.IntentCallback, addInterest dndm.InterestCallback) error {
 	if err := t.BaseEndpoint.Init(ctx, logger, addIntent, addInterest); err != nil {
 		return err
 	}

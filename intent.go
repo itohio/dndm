@@ -3,7 +3,6 @@ package dndm
 import (
 	"context"
 	"io"
-	"log/slog"
 	"reflect"
 	"slices"
 	"sync"
@@ -373,7 +372,6 @@ func (i *FanOutIntent) notifyRunner(ctx context.Context, intent Intent) {
 }
 
 func (i *FanOutIntent) Notify() {
-	slog.Info("FanOutIntent", "route", i.Route())
 	i.li.Notify()
 }
 
@@ -477,15 +475,12 @@ func (i *IntentRouter) Notify() {
 	defer i.mu.Unlock()
 	i.notified = true
 	route := i.Route()
-	slog.Info("Notify wrappers", "route", route)
 	for _, w := range i.wrappers {
 		select {
 		case <-i.li.Ctx().Done():
 			return
 		case w.notifyC <- route:
-			// slog.Info("SEND notify", "route", route)
 		default:
-			// slog.Info("SKIP notify", "route", route)
 		}
 	}
 }

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"io"
-	"log/slog"
 	"sync"
 	"testing"
 	"time"
@@ -130,7 +129,7 @@ func newConnection(t *testing.T, ctx context.Context, bookA, bookB *Addrbook) co
 	})
 	seen := &routeCounter{intents: map[string]map[dndm.Intent]struct{}{}}
 	hsB := NewHandshaker(bookB, bookA.Self(), 4, time.Second, 0, pipeRW{Reader: aToB, Writer: bToA}, HS_WAIT)
-	require.NoError(t, hsB.Init(ctx, slog.Default(), seen.add, noInterest))
+	require.NoError(t, hsB.Init(ctx, dndm.NopLogger(), seen.add, noInterest))
 	t.Cleanup(func() { hsB.Close() })
 
 	gate := &gatedReader{r: bToA, open: make(chan struct{})}
@@ -145,12 +144,12 @@ func newBooksAndContainer(t *testing.T, ctx context.Context) (*Addrbook, *Addrbo
 	peerB, err := dndm.NewPeer("tcp", "127.0.0.1:2", "b", nil)
 	require.NoError(t, err)
 	bookA := NewAddrbook(peerA, nil, 0)
-	require.NoError(t, bookA.Init(ctx, slog.Default()))
+	require.NoError(t, bookA.Init(ctx, dndm.NopLogger()))
 	bookB := NewAddrbook(peerB, nil, 0)
-	require.NoError(t, bookB.Init(ctx, slog.Default()))
+	require.NoError(t, bookB.Init(ctx, dndm.NopLogger()))
 
 	container := dndm.NewContainer("a", 4)
-	require.NoError(t, container.Init(ctx, slog.Default(), noIntent, noInterest))
+	require.NoError(t, container.Init(ctx, dndm.NopLogger(), noIntent, noInterest))
 	t.Cleanup(func() { container.Close() })
 	return bookA, bookB, container
 }

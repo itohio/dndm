@@ -411,7 +411,7 @@ import (
 
 // Create network node
 peer, _ := dndm.PeerFromString("tcp://localhost:8080/robot")
-node, _ := net.New(slog.Default(), peer)
+node, _ := net.New(slogadapter.New(slog.Default()), peer) // or dndm.NopLogger() for none
 factory, _ := network.New(node)
 
 // Create mesh endpoint

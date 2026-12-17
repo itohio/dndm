@@ -284,7 +284,7 @@ sequenceDiagram
 
 ### Testing and Observability
 19. **Observability**: What metrics and logs should be exposed?
-    - Current: Basic logging with slog
+    - Current: lifecycle logging through the small dndm.Logger interface, no-op by default; log/slog via dndm/log/slogadapter
     - Question: What metrics should be tracked? Latency? Throughput? Error rates?
     - Question: Should we support distributed tracing?
 

@@ -2,7 +2,6 @@ package dndm
 
 import (
 	"context"
-	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -23,7 +22,7 @@ func TestLinker_OldMatchCloseKeepsNewMatch(t *testing.T) {
 	defer cancel()
 	route, err := NewRoute("rematch", &testtypes.Foo{})
 	require.NoError(t, err)
-	l := NewLinker(ctx, slog.Default(), 1, func(Intent) error { return nil }, func(Interest) error { return nil }, nil)
+	l := NewLinker(ctx, NopLogger(), 1, func(Intent) error { return nil }, func(Interest) error { return nil }, nil)
 	defer l.Close()
 	_, err = l.AddIntent(route)
 	require.NoError(t, err)

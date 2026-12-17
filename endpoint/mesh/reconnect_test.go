@@ -2,7 +2,6 @@ package mesh
 
 import (
 	"context"
-	"log/slog"
 	"runtime"
 	"strings"
 	"sync"
@@ -69,7 +68,7 @@ func testBook(t *testing.T, ctx context.Context, addr, path string) *Addrbook {
 	self, err := dndm.NewPeer("tcp", addr, path, nil)
 	require.NoError(t, err)
 	book := NewAddrbook(self, nil, 0)
-	require.NoError(t, book.Init(ctx, slog.Default()))
+	require.NoError(t, book.Init(ctx, dndm.NopLogger()))
 	return book
 }
 
@@ -131,7 +130,7 @@ func newNode(t *testing.T, ctx context.Context, addr, path string) node {
 	t.Helper()
 	book := testBook(t, ctx, addr, path)
 	c := dndm.NewContainer(path, 4)
-	require.NoError(t, c.Init(ctx, slog.Default(), noIntent, noInterest))
+	require.NoError(t, c.Init(ctx, dndm.NopLogger(), noIntent, noInterest))
 	t.Cleanup(func() { c.Close() })
 	return node{book: book, container: c}
 }

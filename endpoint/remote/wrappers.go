@@ -2,7 +2,6 @@ package remote
 
 import (
 	"context"
-	"log/slog"
 	"time"
 
 	"github.com/itohio/dndm"
@@ -41,7 +40,7 @@ func (wd *Watchdog) Reset() {
 
 type RemoteIntent struct {
 	*dndm.LocalIntent
-	log    *slog.Logger
+	log    dndm.Logger
 	remote network.Conn
 	cfg    *types.Intent
 	wd     *Watchdog
@@ -49,11 +48,11 @@ type RemoteIntent struct {
 
 type LocalIntent struct {
 	*dndm.LocalIntent
-	log    *slog.Logger
+	log    dndm.Logger
 	remote network.Conn
 }
 
-func wrapLocalIntent(log *slog.Logger, remote network.Conn) dndm.IntentWrapperFunc {
+func wrapLocalIntent(log dndm.Logger, remote network.Conn) dndm.IntentWrapperFunc {
 	return func(ii dndm.IntentInternal) (dndm.IntentInternal, error) {
 		li, ok := ii.(*dndm.LocalIntent)
 		if !ok {
@@ -100,7 +99,7 @@ func (i *LocalIntent) Link(c chan<- proto.Message) {
 // wrapRemoteIntent returns an intent wrapper that embeds remote
 // wrap command and local intent into a RemoteIntent. It will start a watchdog timer
 // that when expired will close the intent.
-func wrapRemoteIntent(log *slog.Logger, remote network.Conn, ri *types.Intent) dndm.IntentWrapperFunc {
+func wrapRemoteIntent(log dndm.Logger, remote network.Conn, ri *types.Intent) dndm.IntentWrapperFunc {
 	return func(ii dndm.IntentInternal) (dndm.IntentInternal, error) {
 		li, ok := ii.(*dndm.LocalIntent)
 		if !ok {
@@ -155,7 +154,7 @@ func (i *RemoteIntent) Peer() dndm.Peer {
 
 type RemoteInterest struct {
 	*dndm.LocalInterest
-	log    *slog.Logger
+	log    dndm.Logger
 	remote network.Conn
 	cfg    *types.Interest
 	wd     *Watchdog
@@ -163,11 +162,11 @@ type RemoteInterest struct {
 
 type LocalInterest struct {
 	*dndm.LocalInterest
-	log    *slog.Logger
+	log    dndm.Logger
 	remote network.Conn
 }
 
-func wrapLocalInterest(log *slog.Logger, remote network.Conn) dndm.InterestWrapperFunc {
+func wrapLocalInterest(log dndm.Logger, remote network.Conn) dndm.InterestWrapperFunc {
 	return func(ii dndm.InterestInternal) (dndm.InterestInternal, error) {
 		li, ok := ii.(*dndm.LocalInterest)
 		if !ok {
@@ -204,7 +203,7 @@ func (i *LocalInterest) Close() error {
 	return errors.Join(werr, cerr)
 }
 
-func wrapRemoteInterest(log *slog.Logger, remote network.Conn, ri *types.Interest) dndm.InterestWrapperFunc {
+func wrapRemoteInterest(log dndm.Logger, remote network.Conn, ri *types.Interest) dndm.InterestWrapperFunc {
 	return func(ii dndm.InterestInternal) (dndm.InterestInternal, error) {
 		li, ok := ii.(*dndm.LocalInterest)
 		if !ok {

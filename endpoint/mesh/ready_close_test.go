@@ -2,7 +2,6 @@ package mesh
 
 import (
 	"context"
-	"log/slog"
 	"testing"
 	"time"
 
@@ -21,14 +20,14 @@ func newIdleHandshaker(t *testing.T, ctx context.Context) *Handshaker {
 	peer, err := dndm.NewPeer("tcp", "127.0.0.1:2", "b", nil)
 	require.NoError(t, err)
 	book := NewAddrbook(self, nil, 0)
-	require.NoError(t, book.Init(ctx, slog.Default()))
+	require.NoError(t, book.Init(ctx, dndm.NopLogger()))
 	in, out := newBufPipe(), newBufPipe()
 	t.Cleanup(func() {
 		in.Close()
 		out.Close()
 	})
 	h := NewHandshaker(book, peer, 4, time.Second, 0, pipeRW{Reader: in, Writer: out}, HS_WAIT)
-	require.NoError(t, h.Init(ctx, slog.Default(), noIntent, noInterest))
+	require.NoError(t, h.Init(ctx, dndm.NopLogger(), noIntent, noInterest))
 	return h
 }
 
