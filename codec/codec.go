@@ -5,7 +5,9 @@
 // the encoded message. Readers accept bodies of 8 bytes up to a cap (DefaultMaxFrameSize
 // unless ReadMessageLimit is given another), read until a frame is complete, and report
 // malformed or truncated frames as errors wrapping errors.ErrBadFrame. The format has no
-// delimiter, so a stream that produced ErrBadFrame cannot be resynchronised: close it.
+// delimiter, so after such an error ReadMessage and ReadMessageLimit cannot go on: use
+// FrameReader on a stream that may carry bad bytes (a UART); it searches for the next
+// preamble instead of failing.
 package codec
 
 import (
@@ -61,8 +63,8 @@ func ReadMessage(r io.Reader) ([]byte, uint64, error) {
 // It reads until the frame is complete, so readers may return any split of the bytes.
 // A clean end of input before a frame starts returns io.EOF. Every other failure (bad
 // magic, a body length outside [8, maxBody], input ending inside a frame) returns an error
-// wrapping errors.ErrBadFrame. The format has no delimiter to resynchronise on, so after
-// such an error the caller must close the stream. No buffer is allocated before the
+// wrapping errors.ErrBadFrame. These functions do not resynchronise, so after such an
+// error the caller must close the stream; FrameReader is the reader that goes on. No buffer is allocated before the
 // length is validated, and none is retained on error. A maxBody below the smallest valid
 // body (8) is a caller error and returns errors.ErrBadArgument without reading.
 func ReadMessageLimit(r io.Reader, maxBody int) ([]byte, uint64, error) {
@@ -151,7 +153,8 @@ func AppendMessageTo(buf []byte, hdr *types.Header, msg proto.Message) ([]byte, 
 }
 
 // DecodeMessage decodes a frame body returned by ReadMessage (preamble already removed).
-// Inconsistent nested lengths return an error wrapping errors.ErrBadFrame.
+// Inconsistent nested lengths, a header that does not decode and a message that does not
+// decode return an error wrapping errors.ErrBadFrame; FrameReader.Discard takes such a body.
 func DecodeMessage(data []byte, interests map[string]dndm.Route) (*types.Header, proto.Message, error) {
 	var h types.Header
 
@@ -166,7 +169,7 @@ func DecodeMessage(data []byte, interests map[string]dndm.Route) (*types.Header,
 
 	err := proto.Unmarshal(data[:hSize], &h)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("%w: header: %w", errors.ErrBadFrame, err)
 	}
 	data = data[hSize:]
 
@@ -188,7 +191,7 @@ func DecodeMessage(data []byte, interests map[string]dndm.Route) (*types.Header,
 		}
 
 		if err := proto.Unmarshal(data, msg); err != nil {
-			return &h, nil, err
+			return &h, nil, fmt.Errorf("%w: message: %w", errors.ErrBadFrame, err)
 		}
 
 		return &h, msg, err
@@ -218,7 +221,7 @@ func DecodeMessage(data []byte, interests map[string]dndm.Route) (*types.Header,
 	}
 
 	if err := proto.Unmarshal(data, msg); err != nil {
-		return &h, nil, err
+		return &h, nil, fmt.Errorf("%w: message: %w", errors.ErrBadFrame, err)
 	}
 
 	return &h, msg, nil

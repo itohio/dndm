@@ -2,6 +2,7 @@ package stream
 
 import (
 	"context"
+	stderrors "errors"
 	"io"
 	"sync"
 	"sync/atomic"
@@ -75,37 +76,7 @@ func (w *StreamContext) Close() error {
 }
 
 func (w *StreamContext) Read(ctx context.Context) (*types.Header, proto.Message, error) {
-	buf, ts, err := codec.ReadMessage(w.Reader(ctx))
-	if err != nil {
-		return nil, nil, err
-	}
-
-	w.mu.Lock()
-	hdr, msg, err := codec.DecodeMessage(buf, w.routes)
-	w.mu.Unlock()
-
-	if err != nil {
-		codec.Release(buf)
-		return hdr, msg, err
-	}
-	codec.Release(buf)
-	hdr.ReceiveTimestamp = ts
-
-	if w.handlers == nil {
-		return hdr, msg, err
-	}
-
-	if handler, found := w.handlers[hdr.Type]; found {
-		pass, err := handler(hdr, msg, w)
-		if err != nil {
-			return hdr, msg, err
-		}
-		if !pass {
-			return w.Read(ctx)
-		}
-	}
-
-	return hdr, msg, err
+	return w.readHandled(w.Reader(ctx))
 }
 
 func (w *StreamContext) Write(ctx context.Context, route dndm.Route, msg proto.Message) error {
@@ -384,50 +355,64 @@ func (w *Stream) DelRoute(routes ...dndm.Route) {
 	w.mu.Unlock()
 }
 
-func (w *Stream) read(ctx context.Context) (*types.Header, proto.Message, error) {
-	buf, ts, err := codec.ReadMessage(w.rw)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	w.mu.Lock()
-	hdr, msg, err := codec.DecodeMessage(buf, w.routes)
-	w.mu.Unlock()
-
-	if err != nil {
-		codec.Release(buf)
-		return hdr, msg, err
-	}
-	codec.Release(buf)
-	hdr.ReceiveTimestamp = ts
-	return hdr, msg, nil
-}
-
-func (w *Stream) Read(ctx context.Context) (*types.Header, proto.Message, error) {
+// read returns the next frame that decodes from src. Bytes that are not a frame, and
+// frames that do not decode, are dropped and counted (Skipped) and reading goes on, so a
+// bad byte on a serial line does not end the stream.
+func (w *Stream) read(src io.Reader) (*types.Header, proto.Message, error) {
 	for {
-		hdr, msg, err := w.read(ctx)
+		buf, ts, err := w.frames.Next(src)
 		if err != nil {
 			return nil, nil, err
 		}
 
-		if w.handlers == nil {
+		w.mu.Lock()
+		hdr, msg, err := w.decode(buf)
+		w.mu.Unlock()
+
+		if err == nil {
+			codec.Release(buf)
+			hdr.ReceiveTimestamp = ts
+			return hdr, msg, nil
+		}
+		if stderrors.Is(err, errors.ErrBadFrame) {
+			w.frames.Discard(buf)
+			continue
+		}
+		codec.Release(buf)
+		return hdr, msg, err
+	}
+}
+
+func (w *Stream) decode(buf []byte) (*types.Header, proto.Message, error) {
+	return codec.DecodeMessage(buf, w.routes)
+}
+
+func (w *Stream) Read(ctx context.Context) (*types.Header, proto.Message, error) {
+	return w.readHandled(w.rw)
+}
+
+// readHandled reads frames from src until one is not consumed by a registered handler.
+func (w *Stream) readHandled(src io.Reader) (*types.Header, proto.Message, error) {
+	for {
+		hdr, msg, err := w.read(src)
+		if err != nil {
 			return hdr, msg, err
 		}
 
-		pass := true
+		if w.handlers == nil {
+			return hdr, msg, nil
+		}
+
 		if handler, found := w.handlers[hdr.Type]; found {
-			_pass, err := handler(hdr, msg, w)
+			pass, err := handler(hdr, msg, w)
 			if err != nil {
 				return hdr, msg, err
 			}
-
-			if !_pass {
-				pass = false
+			if !pass {
+				continue
 			}
 		}
-		if pass {
-			return hdr, msg, err
-		}
+		return hdr, msg, nil
 	}
 }
 

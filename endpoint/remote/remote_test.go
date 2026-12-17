@@ -43,18 +43,19 @@ func newPipedEndpoint(t *testing.T, ctx context.Context) (*Endpoint, *io.PipeWri
 
 // DND-019: a read error makes the message handler close the endpoint. Close waits for
 // the handler, so the handler must not wait for itself, and a later Close must return.
-func TestEndpoint_CloseAfterRemoteBadFrameReturns(t *testing.T) {
+// (Bad bytes are not a read error: the stream skips them, see the stream resync tests.)
+func TestEndpoint_CloseAfterReadErrorReturns(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	ep, feed := newPipedEndpoint(t, ctx)
 
-	// A peer sends 8 bytes that are not a frame (bad magic).
-	go feed.Write([]byte{1, 2, 3, 4, 0, 0, 0, 8}) //nolint:errcheck
+	// The line goes down under the reader.
+	feed.CloseWithError(io.ErrClosedPipe)
 
 	select {
 	case <-ep.Ctx().Done():
 	case <-time.After(2 * time.Second):
-		t.Fatal("endpoint did not close after a bad frame")
+		t.Fatal("endpoint did not close after a read error")
 	}
 
 	closed := make(chan struct{})

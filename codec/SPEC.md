@@ -29,6 +29,7 @@ This package is designed for controlled environments where:
 
 2. **Magic Numbers**:
    - Current: 0xFADABEDA, 0xCEBAFE4A
+   - Resynchronisation: `FrameReader` searches for 0xFADABEDA after bad bytes (see `COMMUNICATION_AND_USAGE_SPEC.md`)
    - Question: Should we support versioning via magic numbers?
    - Question: How to handle magic number collisions?
 

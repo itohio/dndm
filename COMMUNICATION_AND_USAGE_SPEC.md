@@ -53,6 +53,8 @@ All messages are framed with the following format:
 - Header size is the size of the protobuf-encoded header
 - Message size is the size of the protobuf-encoded message
 
+**Bad bytes**: the format has no delimiter, so a reader that meets bad bytes (a wrong magic number, a total size outside 8 to the frame cap, input that ends inside a frame, a body that does not decode) searches the following bytes for the next magic number and carries on, dropping and counting what it skipped (`codec.FrameReader`; `stream.Stream.Skipped`). A flipped byte on a serial line costs that frame, not the connection. Frames on the wire are unchanged.
+
 ### Header Format
 
 The header is a protobuf message with the following fields:
