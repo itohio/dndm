@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"sync"
+	"sync/atomic"
 
 	"github.com/itohio/dndm/errors"
 )
@@ -19,7 +20,9 @@ type Endpoint interface {
 	Publish(route Route, opt ...PubOpt) (Intent, error)
 	// Subscribe will advertise an interest in named and typed data.
 	Subscribe(route Route, opt ...SubOpt) (Interest, error)
-	// Init is used by the Router to initialize this endpoint.
+	// Init is used by the Router or Container that owns this endpoint to initialize it. It
+	// is called once: every later call returns errors.ErrAlreadyInitialized and starts
+	// nothing.
 	Init(ctx context.Context, logger Logger, addIntent IntentCallback, addInterest InterestCallback) error
 }
 
@@ -192,6 +195,8 @@ type BaseEndpoint struct {
 	OnAddIntent   IntentCallback
 	OnAddInterest InterestCallback
 	Size          int
+
+	initialized atomic.Bool // set by the first successful argument check of Init
 }
 
 // NewEndpointBase creates a new BaseEndpoint with a specified name and size.
@@ -204,9 +209,18 @@ func NewEndpointBase(name string, size int) BaseEndpoint {
 }
 
 // Init initializes the BaseEndpoint with necessary callbacks and logging capabilities.
+//
+// An endpoint is initialised once, by its owner (a Router or a Container). A later call
+// returns errors.ErrAlreadyInitialized and changes nothing; an endpoint that embeds
+// BaseEndpoint must call this first in its own Init and return its error before it
+// starts anything, so a second Init never starts a second reader. A call with a bad
+// argument returns errors.ErrBadArgument and does not use up the one Init.
 func (t *BaseEndpoint) Init(ctx context.Context, logger Logger, addIntent IntentCallback, addInterest InterestCallback) error {
 	if logger == nil || addIntent == nil || addInterest == nil {
 		return errors.ErrBadArgument
+	}
+	if !t.initialized.CompareAndSwap(false, true) {
+		return errors.ErrAlreadyInitialized
 	}
 	t.Base.Init(ctx)
 	t.Log = logger

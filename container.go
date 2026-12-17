@@ -68,6 +68,10 @@ func (t *Container) Init(ctx context.Context, logger Logger, addIntent IntentCal
 	return nil
 }
 
+// Add initialises ep with the container's callbacks and registers it. The container must
+// be the one to initialise it, because those callbacks are what route the endpoint's
+// intents and interests: an endpoint that was initialised before is refused with
+// errors.ErrAlreadyInitialized, and nothing is registered.
 func (t *Container) Add(ep Endpoint) error {
 	if ep == nil {
 		return errors.ErrInvalidEndpoint

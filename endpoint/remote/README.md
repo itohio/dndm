@@ -14,6 +14,15 @@ Local Interest is registered only if RemotePeer path matches the prefix of the R
 
 Remote Interest is registered only if LocalPeer path matches the prefix of the Route.
 
+## Initialisation
+
+An endpoint is initialised once, by its owner: the Router, or the Container that
+`Add`s it. A second `Init` returns `errors.ErrAlreadyInitialized` and starts nothing; in
+particular it never starts a second reader on the connection. `Container.Add` refuses an
+endpoint that was initialised before with the same error: the container's callbacks are
+what route the endpoint's intents and interests, so an endpoint it did not initialise
+would be registered but never wired.
+
 ## Registration lifetime
 
 Every intent and interest the endpoint registers at its peer carries a time to live

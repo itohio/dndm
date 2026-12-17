@@ -213,10 +213,6 @@ func (h *Handshaker) Subscribe(route dndm.Route, opt ...dndm.SubOpt) (dndm.Inter
 
 // Init is used by the Router to initialize this transport.
 func (h *Handshaker) Init(ctx context.Context, logger dndm.Logger, addIntent dndm.IntentCallback, addInterest dndm.InterestCallback) error {
-	if h.remote.Load() != nil {
-		panic("h.endpoint != nil")
-	}
-
 	if err := h.BaseEndpoint.Init(ctx, logger, addIntent, addInterest); err != nil {
 		return err
 	}
