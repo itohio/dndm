@@ -122,3 +122,37 @@ func chainTo(imports map[string][]string, root, target string) []string {
 	}
 	return nil
 }
+
+// TestDefaultBuildDoesNotLinkSHA1 keeps hashing opt-in. A hashed route id is a wire
+// string, so peers must share one hasher, but no default is needed: the hasher is
+// handed to NewHashedRoute, and a program that wants sha1 imports
+// dndm/hash/sha1route. Nothing a firmware imports may reach crypto/sha1, which
+// drags the crypto stack into every board image.
+func TestDefaultBuildDoesNotLinkSHA1(t *testing.T) {
+	const (
+		sha1   = "crypto/sha1"
+		module = "github.com/itohio/dndm"
+	)
+	out, err := exec.Command("go", "list", "-deps",
+		"-f", "{{.ImportPath}} {{join .Imports \" \"}}", "./...").CombinedOutput()
+	if err != nil {
+		t.Fatalf("go list -deps ./...: %v\n%s", err, out)
+	}
+	imports := map[string][]string{}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		fields := strings.Fields(line)
+		imports[fields[0]] = fields[1:]
+	}
+	for _, root := range []string{
+		module,
+		module + "/network",
+		module + "/network/serial",
+		module + "/network/stream",
+		module + "/endpoint/remote",
+		module + "/x/bus",
+	} {
+		if chain := chainTo(imports, root, sha1); chain != nil {
+			t.Errorf("%s links %s: %s", root, sha1, strings.Join(chain, " -> "))
+		}
+	}
+}
