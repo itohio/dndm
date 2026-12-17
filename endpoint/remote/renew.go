@@ -54,5 +54,26 @@ func (r *renewals) remove(key string) {
 	r.mu.Unlock()
 }
 
-// pass will re-send every registration once; it does nothing yet.
-func (r *renewals) pass(ctx context.Context, conn network.Conn, log dndm.Logger) {}
+// pass re-sends every registration once. It copies the registrations under the lock and
+// writes outside it, so a slow write never blocks add or remove; a registration removed
+// meanwhile may still be sent once more, and the peer drops it after its TTL. After the
+// first pass it allocates nothing itself. Only one goroutine may call pass.
+func (r *renewals) pass(ctx context.Context, conn network.Conn, log dndm.Logger) {
+	r.mu.Lock()
+	r.batch = r.batch[:0]
+	for _, g := range r.regs {
+		r.batch = append(r.batch, g)
+	}
+	r.mu.Unlock()
+
+	for i := range r.batch {
+		if ctx.Err() != nil {
+			break
+		}
+		g := r.batch[i]
+		if err := conn.Write(ctx, g.route, g.msg); err != nil {
+			log.Warn("renew registration", "route", g.route, "err", err)
+		}
+	}
+	clear(r.batch) // do not keep closed routes alive through the scratch slice
+}

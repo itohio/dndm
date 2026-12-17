@@ -14,6 +14,24 @@ Local Interest is registered only if RemotePeer path matches the prefix of the R
 
 Remote Interest is registered only if LocalPeer path matches the prefix of the Route.
 
+## Registration lifetime
+
+Every intent and interest the endpoint registers at its peer carries a time to live
+(TTL), one minute by default. The peer drops a registration it has heard nothing on for
+that long: a message sent on the route also counts as hearing from it.
+
+The endpoint keeps its own registrations alive: every TTL/2 it sends each live
+registration again, with the same `Intent` or `Interest` message (`Register: true`), so
+a route that carries no data does not expire. The peer takes a second `Register` for a
+route it already holds as a renewal and only restarts that route's timer. A peer that
+stops renewing, because its process died or the line went down without the connection
+closing, still loses its routes one TTL later.
+
+One goroutine per endpoint does this together with the ping (it is started even when
+pinging is off); it adds no goroutine per route. A renewal pass allocates nothing of its
+own. A registration that closes is removed from the renewals before its unregister is
+sent.
+
 ## Messages
 
 TBD

@@ -233,6 +233,15 @@ func (t *Endpoint) handleRemoteIntent(msg *types.Intent) error {
 		return t.handleUnregisterIntent(route, msg)
 	}
 
+	// A Register for a route the peer already registered is its renewal: keep the route
+	// alive, nothing else changes.
+	if cur, ok := t.linker.Intent(route); ok {
+		if ri, ok := cur.(*RemoteIntent); ok {
+			ri.wd.Reset()
+			return nil
+		}
+	}
+
 	intent, err := t.publish(route, msg)
 	if err != nil {
 		return err
@@ -296,6 +305,15 @@ func (t *Endpoint) handleRemoteInterest(msg *types.Interest) error {
 
 	if !msg.Register {
 		return t.handleUnregisterInterest(route, msg)
+	}
+
+	// A Register for a route the peer already registered is its renewal: keep the route
+	// alive, nothing else changes.
+	if cur, ok := t.linker.Interest(route); ok {
+		if ri, ok := cur.(*RemoteInterest); ok {
+			ri.wd.Reset()
+			return nil
+		}
 	}
 
 	interest, err := t.subscribe(route, msg)
