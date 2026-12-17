@@ -6,7 +6,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/itohio/dndm"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -45,14 +44,14 @@ func (o *Output[T]) SendWithTimeout(ctx context.Context, msg T, timeout time.Dur
 // Module represents a processing module with multiple inputs/outputs.
 type Module struct {
 	ctx     context.Context
-	router  *dndm.Router
+	router  PubSub
 	mu      sync.Mutex
 	inputs  []io.Closer
 	outputs []io.Closer
 }
 
 // NewModule creates a new processing module.
-func NewModule(ctx context.Context, router *dndm.Router) *Module {
+func NewModule(ctx context.Context, router PubSub) *Module {
 	return &Module{
 		ctx:     ctx,
 		router:  router,

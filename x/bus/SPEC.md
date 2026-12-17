@@ -9,12 +9,13 @@ The `bus` package provides high-level, type-safe wrappers around the core DNDM A
 
 ## Design Principles
 
-1. **Type Safety**: Eliminate runtime type assertions using Go generics
-2. **Boilerplate Reduction**: Reduce common patterns to single method calls
-3. **Ergonomics**: Make processing modules easy to implement
-4. **Backward Compatibility**: Wrappers are optional, core API unchanged
-5. **Performance**: Minimal overhead, maintain zero-copy where possible
-6. **Composition**: Reuse Producer/Consumer for Caller/Service pattern
+1. **Narrow dependency**: every constructor takes a `PubSub` (`Publish` and `Subscribe`, declared in `pubsub.go`), not a `*dndm.Router`. A `*dndm.Router` satisfies it unchanged; so does any fake or an edge node's own pub/sub.
+2. **Type Safety**: Eliminate runtime type assertions using Go generics
+3. **Boilerplate Reduction**: Reduce common patterns to single method calls
+4. **Ergonomics**: Make processing modules easy to implement
+5. **Backward Compatibility**: Wrappers are optional, core API unchanged
+6. **Performance**: Minimal overhead, maintain zero-copy where possible
+7. **Composition**: Reuse Producer/Consumer for Caller/Service pattern
 
 ## Components
 
@@ -27,14 +28,14 @@ The `bus` package provides high-level, type-safe wrappers around the core DNDM A
 ```go
 type Producer[T proto.Message] struct {
     intent Intent
-    router *Router
+    router PubSub
     path   string
 }
 
 // NewProducer creates a typed producer
 func NewProducer[T proto.Message](
     ctx context.Context,
-    router *Router,
+    router PubSub,
     path string,
 ) (*Producer[T], error)
 
@@ -91,7 +92,7 @@ for {
 ```go
 type Consumer[T proto.Message] struct {
     interest Interest
-    router   *Router
+    router   PubSub
     path     string
     typedC   <-chan T  // Type-safe channel
 }
@@ -99,7 +100,7 @@ type Consumer[T proto.Message] struct {
 // NewConsumer creates a typed consumer
 func NewConsumer[T proto.Message](
     ctx context.Context,
-    router *Router,
+    router PubSub,
     path string,
 ) (*Consumer[T], error)
 
@@ -175,7 +176,7 @@ for msg := range consumer.C() {
 type Caller[Req proto.Message, Resp proto.Message] struct {
     requestProducer  *Producer[Req]
     responseConsumer *Consumer[Resp]
-    router           *Router
+    router           PubSub
     requestPath      string
     responsePath     string
     correlation      map[uint64]chan Resp
@@ -186,7 +187,7 @@ type Caller[Req proto.Message, Resp proto.Message] struct {
 // NewCaller creates a request/reply caller
 func NewCaller[Req proto.Message, Resp proto.Message](
     ctx context.Context,
-    router *Router,
+    router PubSub,
     requestPath string,
     responsePath string,
 ) (*Caller[Req, Resp], error)
@@ -292,7 +293,7 @@ err = caller.HandleReplies(ctx, req, func(ctx context.Context, req *SubscribeReq
 type Service[Req proto.Message, Resp proto.Message] struct {
     requestConsumer  *Consumer[Req]
     responseProducer *Producer[Resp]
-    router           *Router
+    router           PubSub
     requestPath      string
     responsePath     string
 }
@@ -300,7 +301,7 @@ type Service[Req proto.Message, Resp proto.Message] struct {
 // NewService creates a request handler service
 func NewService[Req proto.Message, Resp proto.Message](
     ctx context.Context,
-    router *Router,
+    router PubSub,
     requestPath string,
     responsePath string,
 ) (*Service[Req, Resp], error)
@@ -430,7 +431,7 @@ for {
 ```go
 type Module struct {
     ctx     context.Context
-    router  *Router
+    router  PubSub
     inputs  []Input
     outputs []Output
 }
@@ -446,7 +447,7 @@ type Output[T proto.Message] struct {
 }
 
 // NewModule creates a new processing module
-func NewModule(ctx context.Context, router *Router) *Module
+func NewModule(ctx context.Context, router PubSub) *Module
 
 // AddInput adds an input consumer (package-level helper to avoid method type params
 // which are not supported before Go 1.22)
@@ -698,7 +699,7 @@ type MessageType[T any] interface {
 ### Type Erasure Pattern
 
 ```go
-func NewProducer[T proto.Message](ctx context.Context, router *Router, path string) (*Producer[T], error) {
+func NewProducer[T proto.Message](ctx context.Context, router PubSub, path string) (*Producer[T], error) {
     var zero T
     intent, err := router.Publish(path, zero)
     if err != nil {
@@ -736,7 +737,7 @@ func (p *Producer[T]) Send(ctx context.Context, msg T) error {
 ### Type Channel Conversion
 
 ```go
-func NewConsumer[T proto.Message](ctx context.Context, router *Router, path string) (*Consumer[T], error) {
+func NewConsumer[T proto.Message](ctx context.Context, router PubSub, path string) (*Consumer[T], error) {
     var zero T
     interest, err := router.Subscribe(path, zero)
     if err != nil {

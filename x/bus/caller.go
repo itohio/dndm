@@ -6,7 +6,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/itohio/dndm"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -55,7 +54,7 @@ func WithCallerResponseNonce[Req proto.Message, Resp proto.Message](fn func(Resp
 type Caller[Req proto.Message, Resp proto.Message] struct {
 	requestProducer  *Producer[Req]
 	responseConsumer *Consumer[Resp]
-	router           *dndm.Router
+	router           PubSub
 	requestPath      string
 	responsePath     string
 
@@ -76,7 +75,7 @@ func (c *Caller[Req, Resp]) Dropped() uint64 {
 // and receives replies on responsePath.
 func NewCaller[Req proto.Message, Resp proto.Message](
 	ctx context.Context,
-	router *dndm.Router,
+	router PubSub,
 	requestPath string,
 	responsePath string,
 	options ...CallerOption[Req, Resp],

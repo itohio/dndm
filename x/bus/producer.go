@@ -12,7 +12,7 @@ import (
 // Producer wraps an Intent with type-safe methods for sending messages.
 type Producer[T proto.Message] struct {
 	intent           dndm.Intent
-	router           *dndm.Router
+	router           PubSub
 	path             string
 	mu               sync.Mutex
 	interestReceived bool
@@ -23,7 +23,7 @@ type Producer[T proto.Message] struct {
 // or you can explicitly call WaitForInterest().
 func NewProducer[T proto.Message](
 	ctx context.Context,
-	router *dndm.Router,
+	router PubSub,
 	path string,
 ) (*Producer[T], error) {
 	var zero T

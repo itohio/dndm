@@ -12,7 +12,7 @@ import (
 // Consumer wraps an Interest with type-safe methods for receiving messages.
 type Consumer[T proto.Message] struct {
 	interest dndm.Interest
-	router   *dndm.Router
+	router   PubSub
 	path     string
 	typedC   <-chan T
 	mu       sync.Mutex
@@ -23,7 +23,7 @@ type Consumer[T proto.Message] struct {
 // It creates a type-safe channel that converts proto.Message to T automatically.
 func NewConsumer[T proto.Message](
 	ctx context.Context,
-	router *dndm.Router,
+	router PubSub,
 	path string,
 ) (*Consumer[T], error) {
 	var zero T

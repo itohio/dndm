@@ -3,7 +3,6 @@ package bus
 import (
 	"context"
 
-	"github.com/itohio/dndm"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -12,7 +11,7 @@ import (
 type Service[Req proto.Message, Resp proto.Message] struct {
 	requestConsumer  *Consumer[Req]
 	responseProducer *Producer[Resp]
-	router           *dndm.Router
+	router           PubSub
 	requestPath      string
 	responsePath     string
 }
@@ -21,7 +20,7 @@ type Service[Req proto.Message, Resp proto.Message] struct {
 // and sends replies on responsePath.
 func NewService[Req proto.Message, Resp proto.Message](
 	ctx context.Context,
-	router *dndm.Router,
+	router PubSub,
 	requestPath string,
 	responsePath string,
 ) (*Service[Req, Resp], error) {
