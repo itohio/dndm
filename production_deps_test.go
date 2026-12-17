@@ -44,3 +44,81 @@ func TestProductionPackagesDoNotImportTestify(t *testing.T) {
 		}
 	}
 }
+
+// TestDefaultBuildDoesNotLinkSlog keeps logging opt-in. dndm takes its logger as
+// the small dndm.Logger interface, and a program that wants log/slog imports
+// dndm/log/slogadapter, the one place allowed to. Anything else importing
+// log/slog drags it (and encoding/json, reflection and unicode tables) into
+// every board image, ~260 KB flash and 23 KB RAM on a TinyGo target.
+//
+// Programs under examples/ are applications, not library code, and may import it.
+//
+// Two checks: no library package imports log/slog directly, and the packages a
+// firmware imports (the root, the transports and the endpoints) have no
+// log/slog anywhere in their dependency closure, so a failure names the chain.
+func TestDefaultBuildDoesNotLinkSlog(t *testing.T) {
+	const (
+		slog    = "log/slog"
+		module  = "github.com/itohio/dndm"
+		adapter = module + "/log/slogadapter"
+	)
+	out, err := exec.Command("go", "list", "-deps",
+		"-f", "{{.ImportPath}} {{join .Imports \" \"}}", "./...").CombinedOutput()
+	if err != nil {
+		t.Fatalf("go list -deps ./...: %v\n%s", err, out)
+	}
+	imports := map[string][]string{}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		fields := strings.Fields(line)
+		imports[fields[0]] = fields[1:]
+	}
+	for importer, imps := range imports {
+		if importer == adapter || strings.HasPrefix(importer, module+"/examples") {
+			continue
+		}
+		for _, imp := range imps {
+			if imp == slog && strings.HasPrefix(importer, module) {
+				t.Errorf("library package %s imports %s: take a dndm.Logger instead", importer, imp)
+			}
+		}
+	}
+
+	for _, root := range []string{
+		module,
+		module + "/network",
+		module + "/network/serial",
+		module + "/network/stream",
+		module + "/endpoint/remote",
+		module + "/x/bus",
+	} {
+		if chain := chainTo(imports, root, slog); chain != nil {
+			t.Errorf("%s links %s: %s", root, slog, strings.Join(chain, " -> "))
+		}
+	}
+}
+
+// chainTo returns the import chain from root to target, or nil if root does not
+// reach target.
+func chainTo(imports map[string][]string, root, target string) []string {
+	prev := map[string]string{}
+	queue := []string{root}
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		for _, imp := range imports[cur] {
+			if _, seen := prev[imp]; seen || imp == root {
+				continue
+			}
+			prev[imp] = cur
+			if imp == target {
+				chain := []string{imp}
+				for p := cur; p != root; p = prev[p] {
+					chain = append([]string{p}, chain...)
+				}
+				return append([]string{root}, chain...)
+			}
+			queue = append(queue, imp)
+		}
+	}
+	return nil
+}
