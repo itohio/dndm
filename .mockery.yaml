@@ -2,7 +2,7 @@ with-expecter: true
 packages:
   github.com/itohio/dndm:
     config:
-      filename: "mock_{{.InterfaceName}}.go"
+      filename: "mock_{{.InterfaceName}}_test.go"
       dir: "{{.InterfaceDir}}"
       mockname: "Mock{{.InterfaceName}}"
       outpkg: "{{.PackageName}}"
@@ -15,7 +15,7 @@ packages:
       Endpoint:
   github.com/itohio/dndm/network:
     config:
-      filename: "mock_{{.InterfaceName}}.go"
+      filename: "mock_{{.InterfaceName}}_test.go"
       dir: "{{.InterfaceDir}}"
       mockname: "Mock{{.InterfaceName}}"
       outpkg: "{{.PackageName}}"
