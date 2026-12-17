@@ -1,7 +1,6 @@
 package dndm
 
 import (
-	"crypto/sha1"
 	"encoding/base64"
 	"reflect"
 	"strings"
@@ -92,12 +91,26 @@ func NewRoute(path string, msg proto.Message) (PlainRoute, error) {
 	}, nil
 }
 
+// RouteHasher turns a route name into the digest that identifies a hashed route on
+// the wire. It is handed to NewHashedRoute, so dndm links no hash by default: a
+// program imports dndm/hash/sha1route (the ids dndm has always used) or
+// dndm/hash/fnvroute, or supplies its own. Both peers of a connection must use the
+// same hasher.
+type RouteHasher interface {
+	// Sum returns the digest of data. dndm base64-encodes it.
+	Sum(data []byte) []byte
+}
+
 // NewHashedRoute creates a new Hashed Route instance given a path and a proto.Message.
 // The route's identifier is formed by concatenating the provided prefix with the
 // hashed route, separated by an "#" symbol.
 //
 // Route is represented by the hash, while the prefix is used for routing Remote Interests and Intents.
-func NewHashedRoute(prefix, path string, msg proto.Message) (HashedRoute, error) {
+// hasher computes the hash; a nil hasher is errors.ErrBadArgument.
+func NewHashedRoute(hasher RouteHasher, prefix, path string, msg proto.Message) (HashedRoute, error) {
+	if hasher == nil {
+		return HashedRoute{}, errors.ErrBadArgument
+	}
 	if len(path) == 0 {
 		return HashedRoute{}, errors.ErrInvalidRoute
 	}
@@ -111,9 +124,8 @@ func NewHashedRoute(prefix, path string, msg proto.Message) (HashedRoute, error)
 		return HashedRoute{}, errors.ErrInvalidRoutePrefix
 	}
 	route := routeString(path, msg)
-	hash := sha1.Sum([]byte(route))
 	return HashedRoute{
-		route:   base64.RawStdEncoding.EncodeToString(hash[:]),
+		route:   base64.RawStdEncoding.EncodeToString(hasher.Sum([]byte(route))),
 		prefix:  prefix,
 		msgType: reflect.TypeOf(msg),
 	}, nil

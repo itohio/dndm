@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/itohio/dndm/errors"
+	"github.com/itohio/dndm/hash/fnvroute"
+	"github.com/itohio/dndm/hash/sha1route"
 	testtypes "github.com/itohio/dndm/types/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -12,7 +14,7 @@ import (
 // hashedRoute is the one place the tests build a hashed route, so the hasher the
 // route is built with is chosen in a single line.
 func hashedRoute(prefix, path string) (HashedRoute, error) {
-	return NewHashedRoute(prefix, path, &testtypes.Foo{})
+	return NewHashedRoute(sha1route.Hasher{}, prefix, path, &testtypes.Foo{})
 }
 
 // TestHashedRouteGoldenIDs pins the ids the sha1 hashed route has always produced.
@@ -49,4 +51,20 @@ func TestHashedRouteBareIDFailsRouteFromString(t *testing.T) {
 	back, err := RouteFromString(r.String())
 	require.NoError(t, err)
 	assert.Equal(t, r.ID(), back.ID(), "prefix#hash round-trips")
+}
+
+func TestNewHashedRouteNeedsAHasher(t *testing.T) {
+	_, err := NewHashedRoute(nil, "example", "example.path", &testtypes.Foo{})
+	assert.ErrorIs(t, err, errors.ErrBadArgument)
+}
+
+// TestHashersGiveDifferentIDs documents why both peers must share a hasher: the
+// same route name hashes to different wire ids.
+func TestHashersGiveDifferentIDs(t *testing.T) {
+	a, err := NewHashedRoute(sha1route.Hasher{}, "example", "example.path", &testtypes.Foo{})
+	require.NoError(t, err)
+	b, err := NewHashedRoute(fnvroute.Hasher{}, "example", "example.path", &testtypes.Foo{})
+	require.NoError(t, err)
+	assert.NotEqual(t, a.ID(), b.ID())
+	assert.Len(t, b.ID(), 11, "8 bytes, unpadded base64")
 }

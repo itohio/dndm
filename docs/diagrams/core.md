@@ -31,7 +31,7 @@ title: "As is: how a route is named"
 flowchart LR
     type["Message type<br/>types.Scan"]:::core --> plain["Plain route<br/>Scan@lidar/scan"]:::core
     path["Path<br/>lidar/scan"]:::core --> plain
-    plain -->|"or NewHashedRoute(prefix, path)"| hashed["Hashed route<br/>prefix#35;base64(sha1(name))"]:::core
+    plain -->|"or NewHashedRoute(hasher, prefix, path)"| hashed["Hashed route<br/>prefix#35;base64(hasher(name))"]:::core
     plain --> either["plain or hashed name"]:::core
     hashed --> either
     either ==>|"sent as text in every frame header"| wire{{"connection"}}:::link

@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/itohio/dndm/hash/sha1route"
 	testtypes "github.com/itohio/dndm/types/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -60,7 +61,7 @@ func TestNewRoute(t *testing.T) {
 
 func TestNewHashedRoute(t *testing.T) {
 	msg := &testtypes.Foo{}
-	route, err := NewHashedRoute("example", "example.path", msg)
+	route, err := NewHashedRoute(sha1route.Hasher{}, "example", "example.path", msg)
 	assert.NoError(t, err)
 	expectedRoute := HashedRoute{route: "m1F+jLCmA+RQL1TkllbKW4cFj8I", prefix: "example", msgType: reflect.TypeOf(msg)}
 	assert.Equal(t, expectedRoute, route)
@@ -70,20 +71,20 @@ func TestNewHashedRoute(t *testing.T) {
 	assert.Equal(t, "example", route.Path())
 	assert.Equal(t, reflect.TypeOf(msg), route.Type())
 
-	_, err = NewHashedRoute("", "example.path", msg)
+	_, err = NewHashedRoute(sha1route.Hasher{}, "", "example.path", msg)
 	assert.Error(t, err)
-	_, err = NewHashedRoute("example", "exampl", msg)
+	_, err = NewHashedRoute(sha1route.Hasher{}, "example", "exampl", msg)
 	assert.Error(t, err)
-	_, err = NewHashedRoute("example", "", msg)
+	_, err = NewHashedRoute(sha1route.Hasher{}, "example", "", msg)
 	assert.Error(t, err)
-	_, err = NewHashedRoute("@", "example.path", msg)
+	_, err = NewHashedRoute(sha1route.Hasher{}, "@", "example.path", msg)
 	assert.Error(t, err)
-	_, err = NewHashedRoute("#", "example.path", msg)
+	_, err = NewHashedRoute(sha1route.Hasher{}, "#", "example.path", msg)
 	assert.Error(t, err)
 
-	_, err = NewHashedRoute("ex", "example@path", msg)
+	_, err = NewHashedRoute(sha1route.Hasher{}, "ex", "example@path", msg)
 	assert.NoError(t, err)
-	_, err = NewHashedRoute("ex", "example#path", msg)
+	_, err = NewHashedRoute(sha1route.Hasher{}, "ex", "example#path", msg)
 	assert.NoError(t, err)
 }
 

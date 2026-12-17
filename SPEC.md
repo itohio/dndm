@@ -137,6 +137,7 @@ Route represents a typed, named path for data streams.
 **Current Implementation**:
 - Format: `Type@path` for plain routes
 - Format: `prefix#hash` for hashed routes
+- The hash is chosen by the program: `NewHashedRoute` takes a `RouteHasher` (`dndm/hash/sha1route` gives the ids dndm has always used, `dndm/hash/fnvroute` an 8-byte FNV-1a 64). Both peers of a connection must use the same one.
 - Route validation and matching
 
 **Key Questions**:
