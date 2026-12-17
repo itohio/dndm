@@ -2,7 +2,9 @@ package remote
 
 import (
 	"context"
+	"fmt"
 	"io"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -20,6 +22,13 @@ const testTTL = 200 * time.Millisecond
 // newEndpointOn builds an initialised endpoint, with a registration TTL of ttl, over rw.
 func newEndpointOn(t *testing.T, ctx context.Context, name string, rw io.ReadWriter, ttl time.Duration) *Endpoint {
 	t.Helper()
+	return newEndpointCounting(t, ctx, name, rw, ttl, nil, nil)
+}
+
+// newEndpointCounting is newEndpointOn whose add callbacks also count: adds is called
+// for every intent and interest the endpoint adds, remote ones included.
+func newEndpointCounting(t *testing.T, ctx context.Context, name string, rw io.ReadWriter, ttl time.Duration, intents, interests *atomic.Int32) *Endpoint {
+	t.Helper()
 	local, err := dndm.NewPeer("stream", name, "", nil)
 	require.NoError(t, err)
 	peer, err := dndm.NewPeer("stream", name+"-peer", "", nil)
@@ -27,8 +36,18 @@ func newEndpointOn(t *testing.T, ctx context.Context, name string, rw io.ReadWri
 	ep := New(local, stream.NewWithContext(ctx, local, peer, rw, nil), 1, time.Second, 0)
 	ep.ttl = ttl
 	require.NoError(t, ep.Init(ctx, dndm.NopLogger(),
-		func(dndm.Intent, dndm.Endpoint) error { return nil },
-		func(dndm.Interest, dndm.Endpoint) error { return nil },
+		func(dndm.Intent, dndm.Endpoint) error {
+			if intents != nil {
+				intents.Add(1)
+			}
+			return nil
+		},
+		func(dndm.Interest, dndm.Endpoint) error {
+			if interests != nil {
+				interests.Add(1)
+			}
+			return nil
+		},
 	))
 	return ep
 }
@@ -211,4 +230,146 @@ func TestClosedRegistrationIsNotRenewed(t *testing.T) {
 	conn.writes.Store(0)
 	r.pass(context.Background(), conn, dndm.NopLogger())
 	require.Zero(t, conn.writes.Load(), "a closed registration was renewed")
+}
+
+// A renewal is not a new registration. The peer holds one RemoteIntent and one
+// RemoteInterest for the route across several TTLs: each is added exactly once, the
+// object stays the same, and its watchdog never fires. If the peer did not restart the
+// route's watchdog on a repeated Register, the watchdog would drop the route every TTL
+// and the next renewal would register it anew (the route flaps), which this catches
+// through the add count and the object identity.
+func TestRenewalKeepsTheSameRouteWithoutFlapping(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	route := fooRoute(t)
+
+	// pub registers an intent and sub an interest on the route, in both directions:
+	// each side's peer ends up holding a remote registration of the other's.
+	var pubSeen, subSeen [2]atomic.Int32 // [0] intents, [1] interests added at that endpoint
+	aIn, bOut := io.Pipe()
+	bIn, aOut := io.Pipe()
+	t.Cleanup(func() {
+		aIn.Close()
+		bIn.Close()
+		aOut.Close()
+		bOut.Close()
+	})
+	pub := newEndpointCounting(t, ctx, "a", pipeRW{Reader: aIn, Writer: aOut}, testTTL, &pubSeen[0], &pubSeen[1])
+	sub := newEndpointCounting(t, ctx, "b", pipeRW{Reader: bIn, Writer: bOut}, testTTL, &subSeen[0], &subSeen[1])
+	t.Cleanup(func() {
+		pub.Close()
+		sub.Close()
+	})
+
+	_, err := pub.Publish(route)
+	require.NoError(t, err)
+	_, err = sub.Subscribe(route)
+	require.NoError(t, err)
+
+	// Wait until each side holds the other's registration.
+	var remoteIntent dndm.Intent
+	var remoteInterest dndm.Interest
+	require.Eventually(t, func() bool {
+		i, ok1 := sub.linker.Intent(route)
+		j, ok2 := pub.linker.Interest(route)
+		remoteIntent, remoteInterest = i, j
+		_, isRI := i.(*RemoteIntent)
+		_, isRJ := j.(*RemoteInterest)
+		return ok1 && ok2 && isRI && isRJ
+	}, 2*time.Second, 5*time.Millisecond, "the registrations never crossed")
+	// A remote registration is added through the linker callback and once more through
+	// OnAdd*, so what is counted is "adds so far"; renewals must not add more.
+	intentAdds, interestAdds := subSeen[0].Load(), pubSeen[1].Load()
+
+	time.Sleep(4 * testTTL)
+
+	i, ok := sub.linker.Intent(route)
+	require.True(t, ok, "the peer lost the intent while it was renewed")
+	require.Same(t, remoteIntent, i, "the peer replaced the intent: the route flapped")
+	j, ok := pub.linker.Interest(route)
+	require.True(t, ok, "the peer lost the interest while it was renewed")
+	require.Same(t, remoteInterest, j, "the peer replaced the interest: the route flapped")
+	require.Equal(t, intentAdds, subSeen[0].Load(), "a renewal added the remote intent again")
+	require.Equal(t, interestAdds, pubSeen[1].Load(), "a renewal added the remote interest again")
+	select {
+	case <-remoteIntent.(*RemoteIntent).Ctx().Done():
+		t.Fatal("the remote intent's context ended: its watchdog fired")
+	default:
+	}
+}
+
+// The endpoint renews at least twice per TTL: a renewal that is late or lost still leaves
+// another before the peer expires the route. A bare peer reads the registrations an
+// endpoint writes and the gaps between them are measured; renewing once per TTL leaves
+// no margin and gaps of a full TTL.
+func TestRenewalsComeAtLeastTwicePerTTL(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	route := fooRoute(t)
+
+	in, peerOut := io.Pipe()
+	peerIn, out := io.Pipe()
+	t.Cleanup(func() {
+		in.Close()
+		peerOut.Close()
+		peerIn.Close()
+		out.Close()
+	})
+	ep := newEndpointOn(t, ctx, "a", pipeRW{Reader: in, Writer: out}, testTTL)
+	t.Cleanup(func() { ep.Close() })
+	local, err := dndm.NewPeer("stream", "peer", "", nil)
+	require.NoError(t, err)
+	remotePeer, err := dndm.NewPeer("stream", "a", "", nil)
+	require.NoError(t, err)
+	raw := stream.NewWithContext(ctx, local, remotePeer, pipeRW{Reader: peerIn, Writer: peerOut}, nil)
+	t.Cleanup(func() { raw.Close() })
+
+	// The peer reads from the start: the pipe is synchronous, so the registration's own
+	// write waits for a reader.
+	type frame struct {
+		at  time.Time
+		reg *types.Intent
+		err error
+	}
+	frames := make(chan frame, 16)
+	go func() {
+		for {
+			hdr, msg, err := raw.Read(ctx)
+			f := frame{at: time.Now(), err: err}
+			if err == nil {
+				in, ok := msg.(*types.Intent)
+				if !ok {
+					f.err = fmt.Errorf("unexpected frame %v", hdr.Type)
+				}
+				f.reg = in
+			}
+			frames <- f
+			if f.err != nil {
+				return
+			}
+		}
+	}()
+
+	_, err = ep.Publish(route)
+	require.NoError(t, err)
+
+	// The first frame is the registration; the next ones are renewals. Take enough of
+	// them to cover two TTLs.
+	const want = 6
+	times := make([]time.Time, 0, want)
+	for len(times) < want {
+		select {
+		case f := <-frames:
+			require.NoError(t, f.err)
+			require.True(t, f.reg.Register)
+			require.Equal(t, uint64(testTTL), f.reg.Ttl, "a renewal must carry the same TTL")
+			times = append(times, f.at)
+		case <-time.After(3 * testTTL):
+			t.Fatalf("no renewal within three TTLs (after %d frames)", len(times))
+		}
+	}
+	for i := 1; i < len(times); i++ {
+		gap := times[i].Sub(times[i-1])
+		require.Less(t, gap, testTTL*9/10, "gap %d between registrations is %v: fewer than two per TTL (%v)", i, gap, testTTL)
+	}
 }
