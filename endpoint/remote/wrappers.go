@@ -50,9 +50,13 @@ type LocalIntent struct {
 	*dndm.LocalIntent
 	log    dndm.Logger
 	remote network.Conn
+	reg    *renewals
+	key    string
 }
 
-func wrapLocalIntent(log dndm.Logger, remote network.Conn) dndm.IntentWrapperFunc {
+// wrapLocalIntent registers the intent with the peer for ttl and has reg renew that
+// registration until the intent closes.
+func wrapLocalIntent(log dndm.Logger, remote network.Conn, reg *renewals, ttl time.Duration) dndm.IntentWrapperFunc {
 	return func(ii dndm.IntentInternal) (dndm.IntentInternal, error) {
 		li, ok := ii.(*dndm.LocalIntent)
 		if !ok {
@@ -63,21 +67,29 @@ func wrapLocalIntent(log dndm.Logger, remote network.Conn) dndm.IntentWrapperFun
 			LocalIntent: li,
 			log:         log,
 			remote:      remote,
+			reg:         reg,
+			key:         "intent:" + li.Route().ID(),
 		}
 
-		ctx, cancel := context.WithTimeout(li.Ctx(), time.Second)
-		err := remote.Write(ctx, li.Route(), &types.Intent{
+		msg := &types.Intent{
 			Route:    li.Route().ID(),
-			Ttl:      uint64(time.Minute),
+			Ttl:      uint64(ttl),
 			Register: true,
-		})
+		}
+		ctx, cancel := context.WithTimeout(li.Ctx(), time.Second)
+		err := remote.Write(ctx, li.Route(), msg)
 		cancel()
 		log.Info("LocalIntent", "send", "Intent.Register", "err", err)
+		if err == nil {
+			reg.add(ret.key, li.Route(), msg)
+			li.OnClose(func() { reg.remove(ret.key) })
+		}
 		return ret, err
 	}
 }
 
 func (i *LocalIntent) Close() error {
+	i.reg.remove(i.key) // before the unregister, so a renewal cannot register it again
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	werr := i.remote.Write(ctx, i.LocalIntent.Route(), &types.Intent{
 		Route:    i.LocalIntent.Route().ID(),
@@ -164,9 +176,13 @@ type LocalInterest struct {
 	*dndm.LocalInterest
 	log    dndm.Logger
 	remote network.Conn
+	reg    *renewals
+	key    string
 }
 
-func wrapLocalInterest(log dndm.Logger, remote network.Conn) dndm.InterestWrapperFunc {
+// wrapLocalInterest registers the interest with the peer for ttl and has reg renew that
+// registration until the interest closes.
+func wrapLocalInterest(log dndm.Logger, remote network.Conn, reg *renewals, ttl time.Duration) dndm.InterestWrapperFunc {
 	return func(ii dndm.InterestInternal) (dndm.InterestInternal, error) {
 		li, ok := ii.(*dndm.LocalInterest)
 		if !ok {
@@ -176,22 +192,30 @@ func wrapLocalInterest(log dndm.Logger, remote network.Conn) dndm.InterestWrappe
 			LocalInterest: li,
 			log:           log,
 			remote:        remote,
+			reg:           reg,
+			key:           "interest:" + li.Route().ID(),
 		}
 
-		ctx, cancel := context.WithTimeout(li.Ctx(), time.Second)
-		err := remote.Write(ctx, li.Route(), &types.Interest{
+		msg := &types.Interest{
 			Route:    li.Route().ID(),
-			Ttl:      uint64(time.Minute),
+			Ttl:      uint64(ttl),
 			Register: true,
-		})
+		}
+		ctx, cancel := context.WithTimeout(li.Ctx(), time.Second)
+		err := remote.Write(ctx, li.Route(), msg)
 		cancel()
 		log.Info("LocalInterest", "send", "Intent.Register", "err", err)
+		if err == nil {
+			reg.add(ret.key, li.Route(), msg)
+			li.OnClose(func() { reg.remove(ret.key) })
+		}
 
 		return ret, err
 	}
 }
 
 func (i *LocalInterest) Close() error {
+	i.reg.remove(i.key) // before the unregister, so a renewal cannot register it again
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	werr := i.remote.Write(ctx, i.LocalInterest.Route(), &types.Interest{
 		Route:    i.LocalInterest.Route().ID(),

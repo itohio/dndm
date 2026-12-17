@@ -24,6 +24,10 @@ type Endpoint struct {
 	timeout time.Duration
 	linker  *dndm.Linker
 
+	// ttl is the time to live registrations ask for; renewals keeps them alive.
+	ttl      time.Duration
+	renewals renewals
+
 	pingDuration time.Duration
 
 	nonce atomic.Uint64
@@ -38,6 +42,7 @@ func New(self dndm.Peer, conn network.Conn, size int, timeout, pingDuration time
 		conn:         conn,
 		pingDuration: pingDuration,
 		timeout:      timeout,
+		ttl:          registrationTTL,
 		latency:      NewLatencyTracker(10),
 	}
 }
@@ -92,12 +97,9 @@ func (t *Endpoint) Init(ctx context.Context, logger dndm.Logger, addIntent dndm.
 	// conn.Close), so it must not wait for the handler.
 	t.conn.OnClose(func() { t.shutdown() })
 
-	t.wg.Add(1)
+	t.wg.Add(2)
 	go t.messageHandler()
-	if t.pingDuration >= time.Millisecond*100 {
-		t.wg.Add(1)
-		go t.messageSender(t.pingDuration)
-	}
+	go t.messageSender(t.pingDuration)
 	return nil
 }
 
@@ -128,7 +130,7 @@ func (t *Endpoint) shutdown() error {
 
 func (t *Endpoint) Publish(route dndm.Route, opt ...dndm.PubOpt) (dndm.Intent, error) {
 	// TODO: LocalWrapped intent
-	intent, err := t.linker.AddIntentWithWrapper(route, wrapLocalIntent(t.Log, t.conn))
+	intent, err := t.linker.AddIntentWithWrapper(route, wrapLocalIntent(t.Log, t.conn, &t.renewals, t.ttl))
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +155,7 @@ func (t *Endpoint) publish(route dndm.Route, m *types.Intent) (dndm.Intent, erro
 
 func (t *Endpoint) Subscribe(route dndm.Route, opt ...dndm.SubOpt) (dndm.Interest, error) {
 	// TODO: LocalWrapped intent
-	interest, err := t.linker.AddInterestWithWrapper(route, wrapLocalInterest(t.Log, t.conn))
+	interest, err := t.linker.AddInterestWithWrapper(route, wrapLocalInterest(t.Log, t.conn, &t.renewals, t.ttl))
 	if err != nil {
 		return nil, err
 	}

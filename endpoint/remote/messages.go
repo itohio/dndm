@@ -99,19 +99,32 @@ func (t *Endpoint) handleMessage(hdr *types.Header, msg proto.Message) error {
 	return errors.ErrInvalidRoute
 }
 
-func (t *Endpoint) messageSender(d time.Duration) {
+// messageSender is the endpoint's one timer goroutine. It pings the peer every ping
+// (not at all when ping is below 100 ms) and renews the endpoint's registrations every
+// registration TTL / renewDivisor, so a route that carries no data does not expire.
+func (t *Endpoint) messageSender(ping time.Duration) {
 	defer t.wg.Done()
-	ticker := time.NewTicker(d)
 
-	t.Log.Info("Remote.Pinging")
+	var pingC <-chan time.Time
+	if ping >= time.Millisecond*100 {
+		pinger := time.NewTicker(ping)
+		defer pinger.Stop()
+		pingC = pinger.C
+		t.Log.Info("Remote.Pinging")
+	}
+	renewer := time.NewTicker(t.ttl / renewDivisor)
+	defer renewer.Stop()
+
 	for {
 		select {
 		case <-t.Ctx().Done():
 			return
-		case <-ticker.C:
+		case <-pingC:
 			ping := t.latency.MakePing(1024)
 			err := t.conn.Write(t.Ctx(), dndm.EmptyRoute(), ping)
 			t.Log.Debug("Remote.Ping", "send", err)
+		case <-renewer.C:
+			t.renewals.pass(t.Ctx(), t.conn, t.Log)
 		}
 	}
 }
