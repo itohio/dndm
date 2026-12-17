@@ -30,6 +30,11 @@ var (
 	ErrRemoteInterest     = errors.New("remote interest")
 	ErrRemoteIntent       = errors.New("remote intent")
 
+	// ErrAlreadyInitialized is returned by Init of every endpoint that has been initialised
+	// before. An endpoint is initialised once, by whoever owns it (a Router or a
+	// Container); a second Init would start a second reader on the same connection.
+	ErrAlreadyInitialized = errors.New("already initialized")
+
 	ErrStopBits = errors.New("stop bits")
 )
 
