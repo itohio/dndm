@@ -11,12 +11,13 @@ import (
 )
 
 const (
-	// registrationTTL is the time to live a local registration asks the peer to give it:
-	// the peer drops the route when it hears nothing on it for this long. The endpoint
-	// keeps its registrations alive by re-sending them (see renewDivisor).
-	registrationTTL = time.Minute
+	// DefaultRegistrationTTL is the time to live a local registration asks the peer to
+	// give it, unless SetTTL changes it: the peer drops the route when it hears nothing on
+	// it for this long. The endpoint keeps its registrations alive by re-sending them (see
+	// renewDivisor).
+	DefaultRegistrationTTL = time.Minute
 
-	// renewDivisor sets how often registrations are renewed: every registrationTTL /
+	// renewDivisor sets how often registrations are renewed: every registration TTL /
 	// renewDivisor. With 2 a registration is sent twice per TTL, so one renewal that is
 	// lost or late still leaves a second one before the peer expires the route. A peer
 	// that is gone stops renewing, so its routes still expire after one TTL.

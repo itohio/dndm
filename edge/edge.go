@@ -3,6 +3,7 @@ package edge
 import (
 	"context"
 	"io"
+	"sync/atomic"
 	"time"
 
 	"github.com/itohio/dndm"
@@ -23,6 +24,8 @@ var (
 	// ErrClosed is returned by Run and In.Recv once the node is closed or its link has
 	// failed. It is dndm's errors.ErrClosed.
 	ErrClosed = errors.ErrClosed
+	// ErrRunning is returned by Run while another Run of the same node is running.
+	ErrRunning = errors.New("edge: node already running")
 )
 
 const (
@@ -35,7 +38,8 @@ const (
 
 // Node is one device's connection to a dndm host over one link.
 type Node struct {
-	ep *remote.Endpoint
+	ep      *remote.Endpoint
+	running atomic.Bool
 }
 
 type options struct {
@@ -52,15 +56,17 @@ func WithConn(conn network.Conn) Option {
 	return func(o *options) { o.conn = conn }
 }
 
-// WithTTL sets the time to live of the node's registrations (one minute by default).
-// The node renews them every ttl/2; the host drops them one ttl after the node is gone.
+// WithTTL sets the time to live of the node's registrations
+// (remote.DefaultRegistrationTTL by default). The node renews them every ttl/2; the host
+// drops them one ttl after the node is gone. A ttl of 1 ms or less is ignored.
 func WithTTL(ttl time.Duration) Option {
 	return func(o *options) { o.ttl = ttl }
 }
 
-// New connects a node named self over link and starts reading it. link is any
-// io.ReadWriter; if it is also an io.Closer, Close closes it, otherwise Close waits until
-// a pending Read on it returns.
+// New connects a node named self over link and starts reading it: the link reader
+// goroutine runs from here on, because Publish and Subscribe need the initialised
+// endpoint. Run only waits. link is any io.ReadWriter; if it is also an io.Closer, Close
+// closes it, otherwise Close waits until a pending Read on it returns.
 func New(link io.ReadWriter, self string, opts ...Option) *Node {
 	var o options
 	for _, opt := range opts {
@@ -73,7 +79,7 @@ func New(link io.ReadWriter, self string, opts ...Option) *Node {
 	}
 	ep := remote.New(local, o.conn, queueSize, recvWait, 0)
 	if o.ttl > 0 {
-		ep.SetTTL(o.ttl)
+		_ = ep.SetTTL(o.ttl) // before Init; a ttl of 1 ms or less keeps the default
 	}
 	// A new endpoint with a logger and both callbacks always initialises.
 	_ = ep.Init(ctx, dndm.NopLogger(), addNothing[dndm.Intent], addNothing[dndm.Interest])
@@ -85,8 +91,17 @@ func New(link io.ReadWriter, self string, opts ...Option) *Node {
 func addNothing[T any](T, dndm.Endpoint) error { return nil }
 
 // Run blocks until ctx ends, then closes the node and returns ctx's error; or until the
-// node is closed or its link fails, and returns ErrClosed.
+// node is closed or its link fails, and returns ErrClosed. It starts no goroutine: the
+// link reader started with New. A Run after Close returns ErrClosed at once, and a Run
+// while another Run is running returns ErrRunning at once.
 func (n *Node) Run(ctx context.Context) error {
+	if n.ep.Ctx().Err() != nil {
+		return ErrClosed
+	}
+	if !n.running.CompareAndSwap(false, true) {
+		return ErrRunning
+	}
+	defer n.running.Store(false)
 	select {
 	case <-ctx.Done():
 		n.Close()
@@ -153,9 +168,9 @@ func Subscribe[T proto.Message](n *Node, path string) (*In[T], error) {
 	return &In[T]{interest: interest}, nil
 }
 
-// C is the route's channel, for a select. Every message on it is a T; it is closed when
-// the node closes. Messages are read-only. A typed channel would cost a converter
-// goroutine per route, so C carries proto.Message.
+// C is the route's channel, for a select. Every message on it is a T (assert it); it is
+// closed when the node closes. Messages are read-only. A typed channel would cost a
+// converter goroutine per route, so C carries proto.Message; Recv is the typed path.
 func (i *In[T]) C() <-chan proto.Message {
 	return i.interest.C()
 }

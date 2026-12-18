@@ -42,15 +42,25 @@ func New(self dndm.Peer, conn network.Conn, size int, timeout, pingDuration time
 		conn:         conn,
 		pingDuration: pingDuration,
 		timeout:      timeout,
-		ttl:          registrationTTL,
+		ttl:          DefaultRegistrationTTL,
 		latency:      NewLatencyTracker(10),
 	}
 }
 
-// SetTTL sets the time to live this endpoint's registrations ask the peer for (one
-// minute by default); the endpoint renews them every ttl/2. Call it before Init.
-func (t *Endpoint) SetTTL(ttl time.Duration) {
+// SetTTL sets the time to live this endpoint's registrations ask the peer for
+// (DefaultRegistrationTTL unless set); the endpoint renews them every ttl/2. Init starts
+// the renewal timer, so SetTTL must be called before Init: afterwards it returns
+// errors.ErrAlreadyInitialized and changes nothing. A ttl of 1 ms or less returns
+// errors.ErrBadArgument: a peer reads such a TTL as "no expiry".
+func (t *Endpoint) SetTTL(ttl time.Duration) error {
+	if ttl <= time.Millisecond {
+		return errors.ErrBadArgument
+	}
+	if t.linker != nil { // Init has run
+		return errors.ErrAlreadyInitialized
+	}
 	t.ttl = ttl
+	return nil
 }
 
 func (t *Endpoint) Local() dndm.Peer {
