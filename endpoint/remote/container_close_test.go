@@ -11,6 +11,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// closeDeadline is how long the endpoint may take to notice the line went down, and
+// then to Close. Both are immediate when correct; on the bug Close never returns, and
+// the test fails at this deadline instead of hanging.
+const closeDeadline = 2 * time.Second
+
 // DND-019 for an endpoint inside a Container, as a host holds it: when the line goes
 // down, the endpoint shuts down on its message handler, and the Container's close
 // callback runs there too. That callback must not wait for the handler, so the handler
@@ -36,7 +41,7 @@ func TestEndpointInAContainer_CloseAfterTheLineGoesDownReturns(t *testing.T) {
 	feed.Close() // the peer hangs up: the handler reads EOF
 	select {
 	case <-ep.Ctx().Done():
-	case <-time.After(2 * time.Second):
+	case <-time.After(closeDeadline):
 		t.Fatal("endpoint did not close after the line went down")
 	}
 
@@ -47,7 +52,7 @@ func TestEndpointInAContainer_CloseAfterTheLineGoesDownReturns(t *testing.T) {
 	}()
 	select {
 	case <-closed:
-	case <-time.After(2 * time.Second):
+	case <-time.After(closeDeadline):
 		t.Fatal("Close hung: the Container's close callback waits for the message handler it runs on")
 	}
 }
