@@ -329,6 +329,20 @@ func (i *FanOutIntent) Send(ctx context.Context, msg proto.Message) error {
 	}
 	i.mu.RLock()
 	defer i.mu.RUnlock()
+	if len(i.intents) == 1 {
+		// One intent is the common case on a microcontroller: send on the caller's goroutine,
+		// with no WaitGroup, no error slice and no goroutine. The result is what the fan-out
+		// below returns for one intent: ErrNoInterest alone, a nil, or the error as Join
+		// wraps it. The context is passed through as in the fan-out.
+		err := i.intents[0].Send(ctx, msg)
+		if err == nil {
+			return nil
+		}
+		if errors.Is(err, errors.ErrNoInterest) {
+			return errors.ErrNoInterest
+		}
+		return errors.Join(err)
+	}
 	var wg sync.WaitGroup
 	errarr := make([]error, len(i.intents))
 	for i, intent := range i.intents {
