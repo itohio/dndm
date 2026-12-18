@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	reflect "reflect"
+	"sync"
 	"time"
 
 	"github.com/itohio/dndm"
@@ -97,14 +98,21 @@ func ReadMessageLimit(r io.Reader, maxBody int) ([]byte, uint64, error) {
 	return buf, now, nil
 }
 
+// headers holds the Header EncodeMessage fills for each frame, so a write does not
+// allocate one. A header is taken out of the pool by one call, used and returned by it,
+// and never shared: concurrent writers each get their own.
+var headers = sync.Pool{New: func() any { return new(types.Header) }}
+
 // EncodeMessage encodes any proto message into stream bytes. It adds a header and packet part sizes.
 func EncodeMessage(msg proto.Message, route dndm.Route) ([]byte, error) {
-	h := &types.Header{
-		Timestamp: uint64(time.Now().UnixNano()),
-		Type:      resolveType(msg),
-		Route:     route.ID(),
-	}
-	return AppendMessageTo(nil, h, msg)
+	h := headers.Get().(*types.Header)
+	h.Timestamp = uint64(time.Now().UnixNano())
+	h.Type = resolveType(msg)
+	h.Route = route.ID()
+	buf, err := AppendMessageTo(nil, h, msg)
+	h.Reset() // drops the route string and clears every field before the header is reused
+	headers.Put(h)
+	return buf, err
 }
 
 func PacketSize(hdr *types.Header, msg proto.Message) int {
