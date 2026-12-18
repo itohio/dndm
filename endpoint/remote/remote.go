@@ -47,6 +47,12 @@ func New(self dndm.Peer, conn network.Conn, size int, timeout, pingDuration time
 	}
 }
 
+// SetTTL sets the time to live this endpoint's registrations ask the peer for (one
+// minute by default); the endpoint renews them every ttl/2. Call it before Init.
+func (t *Endpoint) SetTTL(ttl time.Duration) {
+	t.ttl = ttl
+}
+
 func (t *Endpoint) Local() dndm.Peer {
 	return t.conn.Local()
 }
