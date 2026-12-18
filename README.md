@@ -446,6 +446,10 @@ router, _ := dndm.New(
 - [network/SPEC.md](network/SPEC.md) - Network layer specification
 - [codec/SPEC.md](codec/SPEC.md) - Codec specification
 
+### Packages for devices
+
+- [edge](edge/doc.go) - a small device (a TinyGo board on a serial line) as a remote peer of a host, with no Router on the device: typed `Publish`/`Subscribe`, a `Send` that never waits, and the goroutines it starts listed
+
 ## Status
 
 This is the initial version focusing on:
