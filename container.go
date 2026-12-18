@@ -45,7 +45,7 @@ func (t *Container) Close() error {
 	t.endpoints = nil
 	t.mu.Unlock()
 
-	// Close outside t.mu: endpoint close callbacks call Remove, which takes t.mu.
+	// Close outside t.mu: endpoint close callbacks call forget, which takes t.mu.
 	errarr := make([]error, 0, len(endpoints)+1)
 	for _, tr := range endpoints {
 		errarr = append(errarr, tr.Close())
@@ -128,9 +128,11 @@ func (t *Container) initializeEndpoint(ep Endpoint) error {
 		return err
 	}
 
+	// The endpoint is closing when this runs, possibly on its own reader goroutine, which
+	// its Close waits for: only forget it here, never Close it.
 	ep.OnClose(func() {
 		t.Log.Info("Container OnClose", "name", ep.Name())
-		t.Remove(ep)
+		t.forget(ep)
 	})
 
 	return nil
@@ -199,17 +201,24 @@ func (t *Container) registerEndpointWithRouters(ep Endpoint) {
 	}
 }
 
+// Remove takes ep out of the container and closes it.
 func (t *Container) Remove(ep Endpoint) error {
-	t.mu.Lock() // NOTE: Watchout for unlocks!
-	idx := slices.Index(t.endpoints, ep)
-	if idx < 0 {
-		t.mu.Unlock()
+	if !t.forget(ep) {
 		return errors.ErrNotFound
 	}
-	ep = t.endpoints[idx]
-	t.endpoints = slices.Delete(t.endpoints, idx, idx+1)
-	t.mu.Unlock()
 	return ep.Close()
+}
+
+// forget takes ep out of the container's list; it reports whether ep was in it.
+func (t *Container) forget(ep Endpoint) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	idx := slices.Index(t.endpoints, ep)
+	if idx < 0 {
+		return false
+	}
+	t.endpoints = slices.Delete(t.endpoints, idx, idx+1)
+	return true
 }
 
 func finderFunc[T any](arr []T, compare func(T) bool) []T {
