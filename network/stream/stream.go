@@ -416,7 +416,12 @@ func (w *Stream) readHandled(src io.Reader) (*types.Header, proto.Message, error
 	}
 }
 
+// Write encodes msg and writes it to the link in one call. Once the stream is closed it
+// returns errors.ErrClosed and does not touch the link.
 func (w *Stream) Write(ctx context.Context, route dndm.Route, msg proto.Message) error {
+	if w.closed.Load() {
+		return errors.ErrClosed
+	}
 	buf, err := codec.EncodeMessage(msg, route)
 	if err != nil {
 		return err
