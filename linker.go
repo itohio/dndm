@@ -111,6 +111,16 @@ func (t *Linker) Intent(route Route) (Intent, bool) {
 	return intent, ok
 }
 
+// IntentByID returns the intent whose route ID is id, if found. It is Intent for a caller
+// that holds the ID string (a received frame's header carries one) and so has no Route:
+// it parses nothing, and it also finds hashed routes, whose bare ID RouteFromString rejects.
+func (t *Linker) IntentByID(id string) (Intent, bool) {
+	t.mu.Lock()
+	intent, ok := t.intents[id]
+	t.mu.Unlock()
+	return intent, ok
+}
+
 // AddIntent registers a new intent by its route. If a matching intent is found, it attempts to link it
 // with a corresponding interest if available.
 func (t *Linker) AddIntent(route Route) (Intent, error) {

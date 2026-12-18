@@ -148,6 +148,46 @@ func (i *LocalIntent) Send(ctx context.Context, msg proto.Message) error {
 	return nil
 }
 
+// TrySender is implemented by intents that can deliver without waiting: LocalIntent and
+// the remote endpoint's intents that embed it.
+type TrySender interface {
+	// TrySend delivers msg if the linked channel has room right now. It reports false, and
+	// no error, when the channel is full: the message was not sent and the caller decides
+	// whether to wait (Send) or drop. It never blocks and never allocates. Errors are
+	// Send's: ErrNoInterest for no link, ErrInvalidType for the wrong message type, the
+	// intent's context error once it is closed.
+	TrySend(msg proto.Message) (sent bool, err error)
+}
+
+// TrySend is Send without the wait; see TrySender.
+func (i *LocalIntent) TrySend(msg proto.Message) (bool, error) {
+	i.mu.RLock()
+	defer i.mu.RUnlock()
+	l := i.link
+	if l == nil {
+		return false, errors.ErrNoInterest
+	}
+	if i.route.Type() != nil {
+		if reflect.TypeOf(msg) != i.route.Type() {
+			return false, errors.ErrInvalidType
+		}
+	}
+
+	select {
+	case <-i.Ctx().Done():
+		return false, i.Ctx().Err()
+	case <-l.done:
+		return false, errors.ErrNoInterest
+	default:
+	}
+	select {
+	case l.c <- msg:
+		return true, nil
+	default:
+		return false, nil
+	}
+}
+
 // Link sets the channel Send delivers to; nil unlinks. A closed intent stays unlinked.
 // Link(nil) returns after every Send on the old channel has returned.
 func (i *LocalIntent) Link(c chan<- proto.Message) {

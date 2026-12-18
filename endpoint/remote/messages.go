@@ -346,18 +346,23 @@ func (t *Endpoint) handleUnregisterInterest(route dndm.Route, m *types.Interest)
 }
 
 func (t *Endpoint) handleMsg(hdr *types.Header, m proto.Message) error {
-	route, err := dndm.RouteFromString(hdr.Route)
-	if err != nil {
-		return err
-	}
-
-	intent, ok := t.linker.Intent(route)
+	// The header carries the route's ID: look the intent up by it, without parsing.
+	intent, ok := t.linker.IntentByID(hdr.Route)
 	if !ok {
 		return errors.ErrNoIntent
 	}
 
+	// Common case: the local channel has room. No timer, no context, no allocation.
+	ts, ok := intent.(dndm.TrySender)
+	if ok {
+		if sent, err := ts.TrySend(m); sent || err != nil {
+			return err
+		}
+	}
+
+	// The channel is full (or the intent cannot try): wait for room, at most t.timeout.
 	ctx, cancel := context.WithTimeout(t.Ctx(), t.timeout)
-	err = intent.Send(ctx, m)
+	err := intent.Send(ctx, m)
 	cancel()
 	return err
 }

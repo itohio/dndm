@@ -91,3 +91,7 @@ func TestHandleMsgErrors(t *testing.T) {
 	require.ErrorIs(t, ep.handleMsg(hdr, &types.Foo{}), errors.ErrNoInterest)
 	require.Empty(t, c)
 }
+
+// The intents a peer's registration creates embed LocalIntent, so handleMsg can try
+// them without waiting.
+var _ dndm.TrySender = (*RemoteIntent)(nil)
