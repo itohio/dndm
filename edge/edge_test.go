@@ -238,6 +238,44 @@ func TestRoutesStillWorkAfterIdlingPastTheTTL(t *testing.T) {
 	require.EqualValues(t, 2, p.edgeReceive(t).A)
 }
 
+// Run is the node's one wait: a second Run while one is running, and a Run after Close,
+// return an error at once instead of waiting or panicking.
+func TestSecondRunAndRunAfterCloseReturnErrors(t *testing.T) {
+	p := newPair(t, 0, nil)
+	p.edgeSendUntilLinked(t, &testtypes.Foo{Text: "up"})
+	p.hostReceive(t)
+
+	// Two Runs: whichever starts second returns ErrRunning at once.
+	second := make(chan error, 1)
+	go func() { second <- p.node.Run(p.ctx) }()
+	running := p.run
+	select {
+	case err := <-second:
+		require.ErrorIs(t, err, edge.ErrRunning)
+	case err := <-p.run:
+		require.ErrorIs(t, err, edge.ErrRunning)
+		running = second
+	case <-time.After(time.Second):
+		t.Fatal("a second Run waited instead of returning an error")
+	}
+
+	require.NoError(t, p.node.Close())
+	select {
+	case err := <-running:
+		require.ErrorIs(t, err, edge.ErrClosed)
+	case <-time.After(wait):
+		t.Fatal("Run did not return after Close")
+	}
+	done := make(chan error, 1)
+	go func() { done <- p.node.Run(context.Background()) }()
+	select {
+	case err := <-done:
+		require.ErrorIs(t, err, edge.ErrClosed)
+	case <-time.After(time.Second):
+		t.Fatal("Run after Close waited instead of returning an error")
+	}
+}
+
 // When the line closes, Run returns, so the program can notice and reconnect.
 func TestRunReturnsWhenTheLinkCloses(t *testing.T) {
 	p := newPair(t, 0, nil)
