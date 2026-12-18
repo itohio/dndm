@@ -78,11 +78,7 @@ func TestReceiveAllocatesNoMoreThanTheStreamRead(t *testing.T) {
 		}
 		link.host(t, buf)
 		codec.Release(buf)
-		select {
-		case <-target.C():
-		case <-time.After(wait):
-			t.Fatal("the edge received nothing")
-		}
+		<-target.C() // no timer here: it would be counted; go test's -timeout guards a hang
 	}
 	for range 8 { // the first frame links the route; the rest warm the pools
 		receive()
