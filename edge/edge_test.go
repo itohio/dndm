@@ -337,3 +337,44 @@ func countLabelled(t *testing.T, label string) int {
 	require.NoError(t, sc.Err())
 	return count
 }
+
+// tripwire is a link that must never be touched: with WithConn the node talks over the conn it was given, and New's link argument is not used.
+type tripwire struct{ t *testing.T }
+
+func (w tripwire) Read([]byte) (int, error) {
+	w.t.Error("the link was read although WithConn was given")
+	return 0, io.EOF
+}
+func (w tripwire) Write([]byte) (int, error) {
+	w.t.Error("the link was written although WithConn was given")
+	return 0, io.EOF
+}
+
+// WithConn makes the node use the conn it is given: a state the node publishes reaches the host over that conn, and the link argument of New is never read or written.
+func TestWithConnReplacesTheLink(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	hostRW, devRW := newLine()
+	t.Cleanup(func() {
+		hostRW.Close()
+		devRW.Close()
+	})
+	router := newHost(t, ctx, hostRW, 0)
+	local := errors.Must(dndm.NewPeer("", "", "arm", nil))
+	conn := stream.NewWithContext(ctx, local, errors.Must(dndm.NewPeer("", "", "", nil)), devRW, nil)
+
+	node := edge.New(tripwire{t}, "arm", edge.WithConn(conn))
+	t.Cleanup(func() { node.Close() })
+	out, err := edge.Publish[*testtypes.Foo](node, statePath)
+	require.NoError(t, err)
+	in, err := router.Subscribe(statePath, &testtypes.Foo{})
+	require.NoError(t, err)
+
+	require.Eventually(t, func() bool { return out.Send(&testtypes.Foo{Text: "over the conn"}) == nil }, wait, 5*time.Millisecond)
+	select {
+	case m := <-in.C():
+		require.Equal(t, "over the conn", m.(*testtypes.Foo).Text)
+	case <-time.After(wait):
+		t.Fatal("the host received nothing over the given conn")
+	}
+}
