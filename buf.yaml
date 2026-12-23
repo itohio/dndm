@@ -10,10 +10,16 @@ lint:
     - STANDARD
     - COMMENTS
     - FILE_LOWER_SNAKE_CASE
+  # Every rule the protos break is named here or under ignore_only, with why:
   except:
+    # 46 fields of the v1 files have no comment. Documenting them is a .proto edit of its own.
     - COMMENT_FIELD
+    # No violation today; kept so the rule set stays equal to the v1 config.
     - FIELD_NOT_REQUIRED
+    # No violation today; kept so the rule set stays equal to the v1 config.
     - PACKAGE_NO_IMPORT_CYCLE
+    # Every package is "types.<dir>" without a version suffix; renaming one changes the full
+    # name of its messages on the wire and the Go API.
     - PACKAGE_VERSION_SUFFIX
   disallow_comment_ignores: true
   # Legacy v1 wire files: renaming their enum values or packages would change the
@@ -28,6 +34,7 @@ lint:
     ENUM_ZERO_VALUE_SUFFIX:
       - proto/types/core/header.proto
       - proto/types/p2p/peering.proto
+    # Package "types" lives in types/test/: renaming it changes the wire names and the Go package.
     PACKAGE_DIRECTORY_MATCH:
       - proto/types/test/message.proto
 breaking:

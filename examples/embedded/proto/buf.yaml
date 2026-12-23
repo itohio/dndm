@@ -6,6 +6,8 @@ lint:
     - STANDARD
     - COMMENTS
     - FILE_LOWER_SNAKE_CASE
+  # The same exceptions as the root module (its buf.yaml says why); the one file here breaks
+  # COMMENT_FIELD and PACKAGE_VERSION_SUFFIX, fixing either changes the example's wire and Go API.
   except:
     - COMMENT_FIELD
     - FIELD_NOT_REQUIRED

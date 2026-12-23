@@ -31,6 +31,12 @@ proto:
 proto-lint:
 	$(BUF) lint
 
+# What CI runs for the protos: lint, regenerate, and fail when the checked-in generated code is
+# not what a regenerate makes (both buf modules: the root one and examples/embedded/proto).
+.PHONY: proto-check
+proto-check:
+	sh scripts/proto-check.sh
+
 # Breaking-change check against a git ref, offline (buf reads the local .git). The default
 # compares the working tree with the last commit; override, e.g. PROTO_BASE=.git\#ref=HEAD~1.
 PROTO_BASE ?= .git\#ref=HEAD
@@ -101,6 +107,7 @@ help:
 	@echo "Usage:"
 	@echo "  make gen                Generate necessary files"
 	@echo "  make proto              Compile proto files"
+	@echo "  make proto-check        Lint the protos and fail when the generated code is stale"
 	@echo "  make mocks              Update interface mocks"
 	@echo "  make all           	   Run tests, build binaries, and build docker images"
 	@echo "  make build         	   Build all binaries"
