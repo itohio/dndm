@@ -19,6 +19,9 @@ import (
 func TestBase_ExplicitCloseStopsAfterFunc(t *testing.T) {
 	ctx := context.Background()
 	sample := []metrics.Sample{{Name: "/sched/goroutines-created:goroutines"}}
+	if metrics.Read(sample); sample[0].Value.Kind() == metrics.KindBad {
+		t.Skip("this Go release has no /sched/goroutines-created metric (it was added in Go 1.26)")
+	}
 	created := func() uint64 {
 		metrics.Read(sample)
 		return sample[0].Value.Uint64()
