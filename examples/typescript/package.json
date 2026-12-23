@@ -1,0 +1,21 @@
+{
+  "name": "dndm-typescript-example",
+  "version": "0.0.0",
+  "private": true,
+  "description": "TypeScript and Go read each other's dndm payloads, generated from dndm's own .proto files",
+  "type": "module",
+  "scripts": {
+    "gen": "cd ../.. && go tool -modfile=tools/buf/go.mod buf generate --template examples/typescript/buf.gen.yaml --path proto/types/link/link.proto --path proto/types/p2p/addrbook.proto",
+    "golden": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0"
+  },
+  "devDependencies": {
+    "@bufbuild/protoc-gen-es": "2.17.0",
+    "tsx": "4.23.16"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

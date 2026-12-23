@@ -41,6 +41,15 @@ proto-check:
 # compares the working tree with the last commit; override, e.g. PROTO_BASE=.git\#ref=HEAD~1.
 PROTO_BASE ?= .git\#ref=HEAD
 
+# Go and TypeScript read each other's payloads, generated from the .proto files
+# (examples/typescript/README.md). CI sets REQUIRE_TS=1.
+.PHONY: ts-example
+ts-example:
+	cd examples/typescript && npm ci --ignore-scripts
+	REQUIRE_TS=1 go test -count=1 -v ./examples/typescript/
+	@# staged changes do not count (a pre-commit run); in CI the index is HEAD
+	@st="$$(git status --porcelain -- examples/typescript/golden | grep -v '^[MADRC]  ')"; if [ -n "$$st" ]; then echo "$$st"; echo "ts-example: the golden files changed"; exit 1; fi
+
 .PHONY: proto-breaking
 proto-breaking:
 	$(BUF) breaking --against '$(PROTO_BASE)'
@@ -107,6 +116,7 @@ help:
 	@echo "Usage:"
 	@echo "  make gen                Generate necessary files"
 	@echo "  make proto              Compile proto files"
+	@echo "  make ts-example         Go and TypeScript read each other's payloads (needs node)"
 	@echo "  make proto-check        Lint the protos and fail when the generated code is stale"
 	@echo "  make mocks              Update interface mocks"
 	@echo "  make all           	   Run tests, build binaries, and build docker images"

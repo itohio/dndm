@@ -22,3 +22,6 @@ go.work
 .coverage.tmp
 # Obsidian per-user layout
 docs/.obsidian/workspace*.json
+
+# The TypeScript example's packages (npm ci in examples/typescript)
+examples/typescript/node_modules/

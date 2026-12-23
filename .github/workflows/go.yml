@@ -27,13 +27,15 @@ jobs:
     - name: Coverage
       run: make cover
 
-  # Lints every .proto and fails when the checked-in generated code is not what a regenerate
-  # makes (make proto-check). buf and protoc-gen-go are the Go tools pinned in tools/*/go.mod;
-  # the Go release is pinned to the one tools/buf/go.mod asks for, with no toolchain download.
+  # Lints every .proto and fails when the checked-in generated code (Go and the example's
+  # TypeScript) is not what a regenerate makes (make proto-check). buf and protoc-gen-go are the
+  # Go tools pinned in tools/*/go.mod, protoc-gen-es is pinned in examples/typescript; the Go
+  # release is the one tools/buf/go.mod asks for, with no toolchain download.
   proto:
     runs-on: ubuntu-latest
     env:
       GOTOOLCHAIN: local
+      REQUIRE_TS: "1"
     steps:
     - uses: actions/checkout@v3
 
@@ -42,5 +44,37 @@ jobs:
       with:
         go-version: '1.26.7'
 
+    - name: Set up Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: '26.7.0'
+
+    - name: Install the example's packages
+      run: npm ci --ignore-scripts
+      working-directory: examples/typescript
+
     - name: Proto check
       run: make proto-check
+
+  # Go and TypeScript read each other's payloads (examples/typescript). REQUIRE_TS=1: a missing
+  # node fails the test instead of skipping it.
+  ts-example:
+    runs-on: ubuntu-latest
+    env:
+      GOTOOLCHAIN: local
+      REQUIRE_TS: "1"
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Set up Go
+      uses: actions/setup-go@v4
+      with:
+        go-version: '1.26.7'
+
+    - name: Set up Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: '26.7.0'
+
+    - name: Go and TypeScript read each other's payloads
+      run: make ts-example
