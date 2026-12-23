@@ -461,6 +461,11 @@ This is the initial version focusing on:
 - ✅ Protobuf message support
 - 🔄 NATS transport (planned)
 
+## Articles
+
+- [DNDM: named data messaging for robots, in Go](https://itohi.com/blog/dndm-what-and-why/)
+- [DNDM wire: one .proto, typed packets, small devices](https://itohi.com/blog/dndm-wire-small-devices/)
+
 ## Contributing
 
 Contributions are welcome! Please see the design documents and specifications before implementing new features.
